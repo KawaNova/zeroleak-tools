@@ -1,226 +1,265 @@
-"""
-scripts/reflect.py — 3層記憶アーキテクチャの自律リフレクション＆noteネタ発掘スクリプト
+﻿#!/usr/bin/env python3
+"""3-layer memory manager and health auditor for 003-zeroleak-tools.
 
-役割:
-1. 短期記憶（workspace/runs/）の整理・72時間経過ファイルの archive への退避
-2. 短期実行ログ・候補JSONから経験（experience.json）への昇格（類似度判定による重複排除）
-3. noteネタ候補（episodes.json）への自律追記
-4. 外部APIは一切呼び出さず、完全ローカルで動作
-
-使用方法:
-    python scripts/reflect.py --archive-expired
-    python scripts/reflect.py --add-exp "レッスン内容" --tags "WASM,PDF" --category "tech"
-    python scripts/reflect.py --add-episode --title "タイトル" --summary "概要" --lessons "学び"
-    python scripts/reflect.py --dry-run
+Provides:
+- --archive-expired : Move >72h files/dirs from workspace/runs/ to workspace/archive/
+- --audit           : Verify line caps, pointer sync, overdue logs, and episode statuses
+- --add-episode     : Append a structured Note article episode to database/episodes.json
+- --status          : Print concise summary of memory layers
 """
 
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from datetime import datetime, timezone
 import json
-import os
+from pathlib import Path
 import shutil
 import sys
 import time
-from datetime import datetime, timezone, timedelta
-from difflib import SequenceMatcher
-from pathlib import Path
-from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
-RUNS_DIR = ROOT / "workspace" / "runs"
-ARCHIVE_DIR = ROOT / "workspace" / "archive"
-EXPERIENCE_PATH = ROOT / "database" / "experience.json"
-EPISODES_PATH = ROOT / "database" / "episodes.json"
-JST = timezone(timedelta(hours=9))
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DATABASE_DIR = ROOT_DIR / "database"
+MEMORY_DIR = DATABASE_DIR / "memory"
+RUNS_DIR = ROOT_DIR / "workspace" / "runs"
+ARCHIVE_DIR = ROOT_DIR / "workspace" / "archive"
+EPISODES_FILE = DATABASE_DIR / "episodes.json"
+AGENTS_MD = ROOT_DIR / "AGENTS.md"
+CLAUDE_MD = ROOT_DIR / "CLAUDE.md"
 
-DEDUP_THRESHOLD = 0.75
-EXPIRY_SECONDS = 72 * 3600  # 72 hours
-
-
-def configure_stdio() -> None:
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+RETENTION_SECONDS = 72 * 3600
+MAX_AGENTS_LINES = 100
+MAX_MEMORY_LINES = 80
+IGNORED_NAMES = {".gitkeep", ".gitignore", "_tmp"}
 
 
-def load_json(path: Path) -> list[dict[str, Any]]:
-    if not path.exists():
-        return []
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except Exception as e:
-        print(f"[WARN] Failed to load JSON from {path}: {e}", file=sys.stderr)
-        return []
-
-
-def save_json(path: Path, data: list[dict[str, Any]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-
-def archive_expired_runs(dry_run: bool = False) -> int:
-    """72時間以上経過した workspace/runs 内のファイルを workspace/archive へ退避"""
+def _iter_run_entries() -> list[Path]:
     if not RUNS_DIR.exists():
-        return 0
+        return []
+    return sorted(
+        p for p in RUNS_DIR.iterdir()
+        if (p.is_file() or p.is_dir()) and p.name not in IGNORED_NAMES
+    )
 
-    now = time.time()
-    archived_count = 0
+
+def _entry_mtime(path: Path) -> float:
+    mtime = path.stat().st_mtime
+    if path.is_dir():
+        for child in path.rglob("*"):
+            if child.is_file():
+                mtime = max(mtime, child.stat().st_mtime)
+    return mtime
+
+
+def _find_expired_runs(now: float | None = None) -> list[Path]:
+    current = now if now is not None else time.time()
+    return [
+        p for p in _iter_run_entries()
+        if (current - _entry_mtime(p)) >= RETENTION_SECONDS
+    ]
+
+
+def _unique_archive_dest(src: Path) -> Path:
+    dest = ARCHIVE_DIR / src.name
+    if not dest.exists():
+        return dest
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    if src.is_dir():
+        return ARCHIVE_DIR / f"{src.name}_{stamp}"
+    return ARCHIVE_DIR / f"{src.stem}_{stamp}{src.suffix}"
+
+
+def archive_expired_runs(dry_run: bool = False) -> list[tuple[Path, Path]]:
+    """Move entries older than 72 hours from workspace/runs/ to workspace/archive/."""
     ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
-
-    for item in RUNS_DIR.iterdir():
-        if item.name.startswith("."):
-            continue
-        try:
-            mtime = item.stat().st_mtime
-            if now - mtime > EXPIRY_SECONDS:
-                dest = ARCHIVE_DIR / item.name
-                if not dry_run:
-                    if item.is_dir():
-                        shutil.move(str(item), str(dest))
-                    else:
-                        shutil.move(str(item), str(dest))
-                print(f"[ARCHIVE] Expired: {item.name} -> workspace/archive/")
-                archived_count += 1
-        except Exception as e:
-            print(f"[ERROR] Failed to archive {item.name}: {e}", file=sys.stderr)
-
-    return archived_count
+    expired = _find_expired_runs()
+    moved: list[tuple[Path, Path]] = []
+    for src in expired:
+        dest = _unique_archive_dest(src)
+        if not dry_run:
+            shutil.move(str(src), str(dest))
+        moved.append((src, dest))
+    return moved
 
 
-def is_duplicate_lesson(new_lesson: str, existing_items: list[dict[str, Any]]) -> bool:
-    """文字列類似度で重複をチェック"""
-    new_norm = "".join(new_lesson.split())
-    for item in existing_items:
-        exist_lesson = item.get("lesson", "")
-        exist_norm = "".join(exist_lesson.split())
-        ratio = SequenceMatcher(None, new_norm, exist_norm).ratio()
-        if ratio >= DEDUP_THRESHOLD:
-            return True
-    return False
+def _count_lines(path: Path) -> int:
+    with path.open("r", encoding="utf-8") as fh:
+        return sum(1 for _ in fh)
 
 
-def add_experience(
-    lesson: str,
-    category: str = "general",
-    tags: list[str] | None = None,
-    keyword: str = "",
-    avoid: str = "",
-    source: str = "manual_reflection",
-    dry_run: bool = False,
-) -> bool:
-    """長期記憶 experience.json への追加"""
-    items = load_json(EXPERIENCE_PATH)
-    if is_duplicate_lesson(lesson, items):
-        print(f"[SKIP] Similar experience already exists: {lesson[:40]}...")
-        return False
-
-    now_str = datetime.now(JST).strftime("%Y-%m-%d")
-    next_id_num = len(items) + 1
-    new_item = {
-        "id": f"exp-zl-{next_id_num:03d}",
-        "date": now_str,
-        "category": category,
-        "tags": tags or [],
-        "keyword": keyword,
-        "lesson": lesson,
-        "avoid": avoid,
-        "source": source,
-    }
-
-    if dry_run:
-        print("[DRY-RUN] Would add experience:", json.dumps(new_item, ensure_ascii=False, indent=2))
-        return True
-
-    items.append(new_item)
-    save_json(EXPERIENCE_PATH, items)
-    print(f"[OK] Added experience {new_item['id']}: {lesson[:50]}...")
-    return True
+def _load_episodes() -> list[dict]:
+    if not EPISODES_FILE.exists():
+        return []
+    with EPISODES_FILE.open("r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    if not isinstance(data, list):
+        raise ValueError(f"{EPISODES_FILE} must contain a JSON array")
+    return data
 
 
 def add_episode(
     title: str,
     summary: str,
-    lessons_learned: str,
-    category: str = "development_story",
-    keywords: list[str] | None = None,
-    dry_run: bool = False,
-) -> bool:
-    """noteネタ帳 episodes.json への追加"""
-    items = load_json(EPISODES_PATH)
-    for ep in items:
-        if ep.get("title") == title:
-            print(f"[SKIP] Episode with title '{title}' already exists.")
-            return False
+    lesson: str,
+    tags: list[str],
+    status: str = "ready_for_note",
+) -> dict:
+    """Append a structured Note episode entry to database/episodes.json."""
+    episodes = _load_episodes()
+    now_iso = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    ep_id = datetime.now().strftime("ep-%Y%m%d-%H%M%S")
+    existing_ids = {item.get("id") for item in episodes}
+    suffix = 1
+    candidate_id = ep_id
+    while candidate_id in existing_ids:
+        candidate_id = f"{ep_id}-{suffix}"
+        suffix += 1
 
-    now_str = datetime.now(JST).strftime("%Y-%m-%d")
-    next_id_num = len(items) + 1
-    new_ep = {
-        "id": f"ep-zl-{next_id_num:03d}",
-        "date": now_str,
+    entry = {
+        "id": candidate_id,
+        "created_at": now_iso,
         "title": title,
-        "category": category,
-        "keywords": keywords or [],
         "summary": summary,
-        "lessons_learned": lessons_learned,
+        "lesson": lesson,
+        "tags": tags,
+        "status": status,
     }
-
-    if dry_run:
-        print("[DRY-RUN] Would add episode:", json.dumps(new_ep, ensure_ascii=False, indent=2))
-        return True
-
-    items.append(new_ep)
-    save_json(EPISODES_PATH, items)
-    print(f"[OK] Added episode {new_ep['id']}: {title}")
-    return True
+    episodes.append(entry)
+    EPISODES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with EPISODES_FILE.open("w", encoding="utf-8") as fh:
+        json.dump(episodes, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    return entry
 
 
-def main() -> int:
-    configure_stdio()
-    parser = argparse.ArgumentParser(description="ZeroLeak Tools Memory Reflection")
-    parser.add_argument("--archive-expired", action="store_true", help="Archive runs older than 72 hours")
-    parser.add_argument("--dry-run", action="store_true", help="Perform checks without writing to disk")
-    parser.add_argument("--add-exp", type=str, help="Add an experience lesson")
-    parser.add_argument("--category", type=str, default="general", help="Category for experience/episode")
-    parser.add_argument("--tags", type=str, default="", help="Comma separated tags")
-    parser.add_argument("--keyword", type=str, default="", help="Keyword for experience")
-    parser.add_argument("--avoid", type=str, default="", help="What to avoid")
-    parser.add_argument("--add-episode", action="store_true", help="Add a note episode")
-    parser.add_argument("--title", type=str, help="Title for episode")
-    parser.add_argument("--summary", type=str, help="Summary for episode")
-    parser.add_argument("--lessons", type=str, help="Lessons learned for episode")
+def run_audit() -> tuple[list[str], int]:
+    """Audit memory constraints and return formatted report lines plus warning count."""
+    lines: list[str] = ["=== Memory Architecture Audit ==="]
+    warnings = 0
 
-    args = parser.parse_args()
+    all_runs = _iter_run_entries()
+    expired_runs = _find_expired_runs()
+    if expired_runs:
+        warnings += 1
+        lines.append(
+            f"[WARN] workspace/runs/: {len(expired_runs)}/{len(all_runs)} entries >= 72h overdue for archive"
+        )
+    else:
+        lines.append(
+            f"[OK]   workspace/runs/: 0/{len(all_runs)} overdue entries"
+        )
 
-    # 1. 期限切れ退避
-    archived = archive_expired_runs(dry_run=args.dry_run)
+    if AGENTS_MD.exists():
+        agents_lines = _count_lines(AGENTS_MD)
+        if agents_lines > MAX_AGENTS_LINES:
+            warnings += 1
+            lines.append(f"[WARN] AGENTS.md: {agents_lines} lines (> {MAX_AGENTS_LINES})")
+        else:
+            lines.append(f"[OK]   AGENTS.md: {agents_lines}/{MAX_AGENTS_LINES} lines")
+    else:
+        warnings += 1
+        lines.append("[WARN] AGENTS.md: missing")
 
-    # 2. 経験追加
-    if args.add_exp:
+    if CLAUDE_MD.exists():
+        claude_text = CLAUDE_MD.read_text(encoding="utf-8").strip()
+        if "@AGENTS.md" in claude_text:
+            lines.append("[OK]   CLAUDE.md: points to @AGENTS.md")
+        else:
+            warnings += 1
+            lines.append("[WARN] CLAUDE.md: missing @AGENTS.md pointer")
+    else:
+        warnings += 1
+        lines.append("[WARN] CLAUDE.md: missing")
+
+    mem_files = sorted(MEMORY_DIR.glob("*.md")) if MEMORY_DIR.exists() else []
+    if not mem_files:
+        warnings += 1
+        lines.append("[WARN] database/memory/: no topic markdown files found")
+    for mem in mem_files:
+        n_lines = _count_lines(mem)
+        rel = mem.relative_to(ROOT_DIR).as_posix()
+        if n_lines > MAX_MEMORY_LINES:
+            warnings += 1
+            lines.append(f"[WARN] {rel}: {n_lines} lines (> {MAX_MEMORY_LINES})")
+        else:
+            lines.append(f"[OK]   {rel}: {n_lines}/{MAX_MEMORY_LINES} lines")
+
+    try:
+        episodes = _load_episodes()
+        counts = Counter(str(ep.get("status", "unknown")) for ep in episodes)
+        breakdown = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+        lines.append(f"[OK]   database/episodes.json: total={len(episodes)} ({breakdown})")
+    except Exception as exc:  # noqa: BLE001
+        warnings += 1
+        lines.append(f"[WARN] database/episodes.json invalid: {exc}")
+
+    lines.append(f"Summary: {warnings} warning(s)")
+    return lines, warnings
+
+
+def print_status() -> None:
+    """Print concise layer metrics."""
+    runs_count = len(_iter_run_entries())
+    expired_count = len(_find_expired_runs())
+    archive_count = (
+        sum(1 for p in ARCHIVE_DIR.iterdir() if p.name not in IGNORED_NAMES)
+        if ARCHIVE_DIR.exists()
+        else 0
+    )
+    mem_files = sorted(MEMORY_DIR.glob("*.md")) if MEMORY_DIR.exists() else []
+    episodes = _load_episodes()
+    print(f"workspace/runs/    : {runs_count} entry(s) ({expired_count} >= 72h overdue)")
+    print(f"workspace/archive/ : {archive_count} entry(s)")
+    print(f"database/memory/   : {len(mem_files)} topic file(s)")
+    print(f"database/episodes  : {len(episodes)} episode(s)")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="003-zeroleak-tools 3-layer memory manager")
+    parser.add_argument("--archive-expired", action="store_true", help="Archive workspace/runs/ entries >= 72h old")
+    parser.add_argument("--dry-run", action="store_true", help="Preview --archive-expired without moving files")
+    parser.add_argument("--audit", action="store_true", help="Audit memory caps, pointers, overdue logs, and episodes")
+    parser.add_argument("--strict", action="store_true", help="Exit with code 1 if --audit finds any warning")
+    parser.add_argument("--status", action="store_true", help="Show current memory layer counts")
+    parser.add_argument("--add-episode", action="store_true", help="Add a Note episode to database/episodes.json")
+    parser.add_argument("--title", help="Episode title (required for --add-episode)")
+    parser.add_argument("--summary", help="Episode summary (required for --add-episode)")
+    parser.add_argument("--lesson", help="Episode key lesson (required for --add-episode)")
+    parser.add_argument("--tags", default="", help="Comma-separated tags for --add-episode")
+    parser.add_argument("--ep-status", default="ready_for_note", help="Status for --add-episode (default: ready_for_note)")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if not any([args.archive_expired, args.audit, args.status, args.add_episode]):
+        parser.print_help()
+        return 0
+
+    if args.add_episode:
+        if not (args.title and args.summary and args.lesson):
+            parser.error("--add-episode requires --title, --summary, and --lesson")
         tags = [t.strip() for t in args.tags.split(",") if t.strip()]
-        add_experience(
-            lesson=args.add_exp,
-            category=args.category,
-            tags=tags,
-            keyword=args.keyword,
-            avoid=args.avoid,
-            dry_run=args.dry_run,
-        )
+        entry = add_episode(args.title, args.summary, args.lesson, tags, status=args.ep_status)
+        print(f"Added episode: {entry['id']} ({entry['status']})")
 
-    # 3. エピソード追加
-    if args.add_episode and args.title and args.summary and args.lessons:
-        keywords = [t.strip() for t in args.tags.split(",") if t.strip()]
-        add_episode(
-            title=args.title,
-            summary=args.summary,
-            lessons_learned=args.lessons,
-            category=args.category,
-            keywords=keywords,
-            dry_run=args.dry_run,
-        )
+    if args.archive_expired:
+        moved = archive_expired_runs(dry_run=args.dry_run)
+        prefix = "[DRY-RUN] Would move" if args.dry_run else "Moved"
+        print(f"{prefix} {len(moved)} expired entry(s) from workspace/runs/ to workspace/archive/.")
 
-    print(f"[REFLECT DONE] Process completed. Expired runs archived: {archived}")
+    if args.status:
+        print_status()
+
+    if args.audit:
+        report, warnings = run_audit()
+        print("\n".join(report))
+        if args.strict and warnings > 0:
+            return 1
+
     return 0
 
 
