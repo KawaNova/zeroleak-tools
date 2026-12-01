@@ -25,7 +25,7 @@
 
 - **記事ネタ分離**: `database/episodes.json` は note 執筆ネタ専用（実装時は読まない）。
 - **やり取り中の知見外部化**: コミット時に原因・回避制約を1行含め、非コード知見・ボツ案は `workspace/runs/memo_YYYYMMDD_<slug>.md` へ退避するか `database/memory/*.md` 更新を提案する（区切りで `episodes.json` への記事ネタ登録も提案）。
-- **週次自動定着**: 毎週日曜 22:15（`Asia/Tokyo`）の **`Weekly Memory Consolidate (All Depts)`** が退避前読込→蒸留→退避→厳格監査→限定コミット＆プッシュを自動実行する。
+- **週次自動定着**: 毎週日曜 22:15（`Asia/Tokyo`）の **`Weekly Memory Consolidate (All Depts)`** が `--check-clean`・`--inspect-runs`・`--recent-commits` で蒸留し、`[LOCKED]` 保護（最大8ファイル）＆`--audit --strict`（`Memory-Consolidated: true` 付与）で限定コミット＆プッシュする。
 
 ## 3. 主要コマンド・ツール構成・コミット規律
 - 新規/既存ツール改修時は必ず [docs/TOOLS.md](docs/TOOLS.md)（全10ツール構成・6点チェックリスト）を読む。
