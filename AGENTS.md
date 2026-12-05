@@ -8,7 +8,7 @@
 - **実績の記録**: 完了履歴は `git log` に一任（完了台帳を作らない）。HQ への相談は `TODO.md` の `## HQに見てほしい` に書く。全社記憶標準: `other-dev/00-hq/docs/MEMORY_STANDARD.md`。
 
 ## 1. 絶対地雷 TOP 5
-1. **外部データ送信 0 バイト厳守**: 入力ファイル・内容はブラウザ内 JS/WASM/Worker のみで完結させ、外部 API・GTM・外部 CDN（巨大 AI モデル含む）を絶対に使わない。`connect-src` は自ドメイン＋`blob:`/`data:`＋AdSense 例外のみ。
+1. **外部データ送信 0 バイト & ツール/404 広告禁止厳守**: 入力ファイル・内容はブラウザ内 JS/WASM/Worker のみで完結させ、外部 API・GTM・外部 CDN を絶対に使わない。**全10ツール実行ページと `/404/`（`noindex`）は `adsbygoogle.js` を含め外部通信 0 件（`frame-src 'none'`）**とし、`public/_headers` の各ツールルートには必ず **`! Content-Security-Policy` デタッチ**を前置する（AdSense 例外はトップ・ハブ・案内ページのみ）。
 2. **「見た目だけ黒塗り」禁止**: PDF 注釈や矩形重ねだけの擬似マスクは Ctrl+A で抜かれる。Canvas 画素破壊（200〜300DPI ラスタライズ・フラット画像化）で不可逆処理する。
 3. **過剰表示・開発資産混入禁止**: 実装と乖離した機能名（「文字起こし」等）は載せない。検証用 HTML は `public/` ではなく `dev/` に隔離する。
 4. **Windows ワンライナー＆簡易幅テスト禁止**: PowerShell で複雑な `node -e` / `python -c` を打たない（一時スクリプト使用）。スマホ確認は `--window-size` ではなく CDP `setDeviceMetricsOverride` で 375px/412px を検証。
@@ -30,5 +30,5 @@
 ## 3. 主要コマンド・ツール構成・コミット規律
 - 新規/既存ツール改修時は必ず [docs/TOOLS.md](docs/TOOLS.md)（全10ツール構成・6点チェックリスト）を読む。
 - 開発プレビュー: `npm run serve:dev`（`scripts/dev_serve.mjs`）
-- 改修後の必須検証: `npm run build` および `node --experimental-strip-types scripts/verify_operations.mjs`（全スイート PASSED 確認）
+- 改修後の必須検証: `npm run build`、`npm run test:ops`（16スイート PASSED）および機能・UIスクリプト改修時の `npm run test:e2e`（実ブラウザ 12 シナリオ PASSED）
 - 完了後: `TODO.md` から該当行を削除し、Conventional Commits（`feat(...)` / `fix(...)` / `refactor(...)`）でコミット（push は指示時）。

@@ -10,10 +10,11 @@
 
 ## 配色・タイポグラフィ・操作性 (WCAG AA)
 - **3系統カラーパレット**: `violet`/`indigo`/`amber`/ネオン多色を禁止。基本色 `slate-900 / slate-50`＋`emerald-700`、本人確認=`blue-700/blue-50`、PDF/法務=`slate-800/slate-100`、IT=`cyan-700/cyan-50`。
-- **ジャンプ率とコントラスト**: 省スペース目的で見出しを縮小しない（行高 `leading-tight` や余白で詰める）。スマホ基準: `h1` 20〜24px、`h2` 17〜19px、`h3` 14〜16px（`h2` より小）、本文 13〜14px、メタ 10〜12px。本文は `text-slate-700` 以上、見出しは `text-slate-900`（`text-slate-400` 等の薄字禁止）。
+- **Tailwind v3 & ダイアログ禁止**: `tailwindcss@^3` 構成のため Tailwind v4 専用ユーティリティ（`shadow-xs`/`2xs`, `rounded-xs`, `border-3`, `h-18`）およびブラウザ標準のブロッキングダイアログ（`alert`/`confirm`/`prompt`）を禁止し、インライン通知（`role="alert"`/`status"`）を使う（`verify_operations.mjs` Test 16.5 で強制）。
+- **ジャンプ率とコントラスト**: 省スペース目的で見出しを縮小しない（行高 `leading-tight` や余白で詰める）。スマホ基準: `h1` 20〜24px、`h2` 17〜19px、`h3` 14〜16px（`h2` より小）、本文 13〜14px、メタ 10〜12px。本文は `text-slate-700` 以上、見出しは `text-slate-900`（`text-slate-400` 等の薄字禁止）。375px 幅タブは `whitespace-nowrap`＋短縮ラベルで1行化する。
 - **最小タップ領域**: モバイルの主要ボタン・開閉部・タブは **44×44px** 以上を確保。
 
 ## コピー・SGO/GEO・新規ツールチェックリスト
 - **物理的事実の記述**: 「安心・安全」等の抽象定型句を排し、「クラウド送信 0 バイト（PC メモリ完結）」「F12 Network で確認可」「墨消しでコピペ抜けゼロ」等の構造・検証可能事実を書く。
-- **SGO / GEO 設計**: 一般解説コラムは作らず実用ツールを主役にする。`HowTo` / `FAQPage` JSON-LD、`<head>` 内メタ、`llms.txt`、BtoB 向けセキュリティ仕様書出力を備え、生成 AI・自然被リンクの一次引用元を狙う。
-- **新規/改修 6 点確認 ([docs/TOOLS.md](docs/TOOLS.md))**: ①複合キーワードのタイトル/H1 ②`HowTo`/`FAQPage` JSON-LD ③ワンクリック検証サンプル ④`SecuritySpecModal` ⑤`tools.ts`・`RelatedTools`・フッター回遊統合 ⑥`scripts/verify_operations.mjs` 登録。
+- **SGO / GEO・JSON-LD・PWA**: 実用ツール主役の方針に加え、JSON-LD はページ種別で出し分ける（ツール=`WebApplication`+`HowTo`+`FAQPage`、トップ=`CollectionPage`+`ItemList`、ハブ=`BreadcrumbList`+`CollectionPage`+`FAQPage`、`404`=JSON-LD 出力なし）。`public/ogp.png`（1200×630）・PWA PNG アイコン（180/192/512px）・主要ツール `shortcuts`・`llms.txt`・BtoB 向けセキュリティ仕様書出力（`body.printing-security-spec` スコープ印刷）を維持する。
+- **新規/改修 6 点確認 ([docs/TOOLS.md](docs/TOOLS.md))**: ①複合キーワードのタイトル/H1 ②`HowTo`/`FAQPage` JSON-LD ③ワンクリック検証サンプル（`ToolShell` `slot="sample-button"`）④`SecuritySpecModal` ⑤`tools.ts`・`RelatedTools`・フッター回遊統合 ⑥`scripts/verify_operations.mjs` 登録。
