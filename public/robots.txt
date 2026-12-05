@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /sample_
 
 Sitemap: https://zeroleaktools.com/sitemap.xml

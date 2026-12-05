@@ -1039,8 +1039,8 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
   // 6. JSON-LD ページ種別出し分け & PWA PNGアイコン／manifest ショートカット検証
   for (const slug of toolSlugs) {
     const html = fs.readFileSync(path.join(dist, slug, 'index.html'), 'utf-8');
-    if (!html.includes('"@type":"WebApplication"')) {
-      throw new Error(`Tool page dist/${slug}/index.html missing WebApplication JSON-LD`);
+    if (!html.includes('"@type":"WebApplication"') || !html.includes('"@type":"BreadcrumbList"')) {
+      throw new Error(`Tool page dist/${slug}/index.html missing WebApplication or BreadcrumbList JSON-LD`);
     }
   }
   if (!homeHtml.includes('"@type":"CollectionPage"') || !homeHtml.includes('"@type":"ItemList"') || homeHtml.includes('"@type":"WebApplication"')) {
@@ -1071,7 +1071,15 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
   if (!homeHtml.includes('apple-touch-icon.png')) {
     throw new Error('dist/index.html missing apple-touch-icon link');
   }
-  console.log('  ✔ [Test 16.6] Page-type JSON-LD & PWA PNG icons/shortcuts audit: PASSED');
+  const distRobots = fs.readFileSync(path.join(dist, 'robots.txt'), 'utf-8');
+  if (!distRobots.includes('Disallow: /sample_')) {
+    throw new Error('dist/robots.txt missing Disallow: /sample_');
+  }
+  const distRedirects = fs.readFileSync(path.join(dist, '_redirects'), 'utf-8');
+  if (!distRedirects.includes('/local-whisper / 301')) {
+    throw new Error('dist/_redirects missing /local-whisper 301 cleanup');
+  }
+  console.log('  ✔ [Test 16.6] Page-type JSON-LD (with tool Breadcrumbs), robots/redirects & PWA PNG icons/shortcuts audit: PASSED');
 }
 
 async function main() {

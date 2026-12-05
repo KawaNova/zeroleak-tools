@@ -4,7 +4,7 @@ import SecuritySpecModal from './SecuritySpecModal.astro';
 import RelatedTools from './RelatedTools.astro';
 import WhySection from './WhySection.astro';
 import Mascot from './Mascot.astro';
-import { toolBySlug } from '../data/tools';
+import { toolBySlug, toolCategories } from '../data/tools';
 
 export interface FaqItem {
   question: string;
@@ -48,8 +48,32 @@ const {
   maxWidthClass = 'max-w-5xl',
 } = Astro.props;
 
-// 構造化データの自動生成（HowTo + FAQPage）
+// 構造化データの自動生成（BreadcrumbList + HowTo + FAQPage）
 const schemaGraph: any[] = [...customSchema];
+const toolMeta = slug ? toolBySlug(slug) : undefined;
+const categoryMeta = toolMeta ? toolCategories.find((c) => c.id === toolMeta.category) : undefined;
+
+const breadcrumbItems: any[] = [
+  { '@type': 'ListItem', position: 1, name: 'ホーム', item: 'https://zeroleaktools.com/' },
+];
+if (categoryMeta) {
+  breadcrumbItems.push({
+    '@type': 'ListItem',
+    position: 2,
+    name: categoryMeta.label,
+    item: `https://zeroleaktools.com${categoryMeta.hubPath}`,
+  });
+}
+breadcrumbItems.push({
+  '@type': 'ListItem',
+  position: breadcrumbItems.length + 1,
+  name: toolMeta?.shortName ?? toolMeta?.name ?? h1,
+  item: `https://zeroleaktools.com${canonicalPath}`,
+});
+schemaGraph.push({
+  '@type': 'BreadcrumbList',
+  itemListElement: breadcrumbItems,
+});
 
 if (howToSteps.length > 0) {
   schemaGraph.push({

@@ -18,7 +18,7 @@ const howToSteps = [
 
 const faqs = [
   {
-    question: '写真をそのままWebや取引先に送るとどんな情報がバレますか？',
+    question: 'iPhoneやスマホの写真をそのままSNS・フリマ・取引先に送るとどんな情報がバレますか？',
     answer:
       'EXIFメタデータには、GPSによる正確な緯度・経度・高度だけでなく、撮影日時（秒単位）、使用したスマートフォンやカメラの機種名、レンズ情報、OSバージョン、編集に使用したソフトウェア名などが記録されています。本ツールではこれらをまとめて検出し、一括削除します。',
   },
@@ -42,11 +42,11 @@ const faqs = [
 
 <ToolShell
   slug="exif-remover"
-  title="写真 位置情報（EXIF・GPS）削除｜一括・ブラウザ完結・サーバー送信なし"
-  description="写真のEXIF・GPS位置情報・撮影日時・カメラ機種名をブラウザ内で一括削除。画質劣化ゼロで100枚規模のJPEG/PNG/WebPをクリーンアップ＆ZIP出力。サーバー送信なし。"
+  title="写真の位置情報（EXIF・GPS）削除｜iPhone・スマホ対応・一括・ブラウザ完結・サーバー送信なし"
+  description="iPhone・スマホ写真のEXIF・GPS位置情報・撮影日時・機種名をSNSやフリマ出品前にブラウザ内で一括削除。画質劣化ゼロで100枚規模のJPEG/PNG/WebPをZIP保存。サーバー送信なし。"
   canonicalPath="/exif-remover/"
-  h1="写真 位置情報・EXIF一括削除"
-  subtitle="GPS座標・端末機種名・撮影日時をブラウザ内で100枚まで一括消去＆ZIP保存（サーバー送信なし）。"
+  h1="写真の位置情報（GPS）・EXIF一括削除"
+  subtitle="iPhone・スマホ写真のGPS座標・機種名・撮影日時をSNS・フリマ出品前に一括消去＆ZIP保存（サーバー送信なし）。"
   whyTitle="「位置情報を消すために写真をネットに送る」という最大の矛盾"
   howToSteps={howToSteps}
   faqs={faqs}

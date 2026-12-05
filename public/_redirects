@@ -1,1 +1,3 @@
 /favicon.ico /favicon.svg 301
+/local-whisper / 301
+/local-whisper/* / 301

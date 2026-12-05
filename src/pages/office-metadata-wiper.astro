@@ -18,7 +18,7 @@ const howToSteps = [
 
 const faqs = [
   {
-    question: 'ExcelやWordのプロパティを消さずに取引先に送ると、なぜ危険なのですか？',
+    question: 'ExcelやWordの作成者名・プロパティを消さずに社外へ送ると、なぜ危険なのですか？',
     answer:
       'Officeファイルには、画面上には見えない「作成者の実名」「会社名」「下請けや外注先のPCユーザー名」「総編集時間」がXMLメタデータとして永続記録されているためです。そのままメール添付すると、社内関係者の実名や下請け構造が取引先に完全に筒抜けになります。',
   },
@@ -42,11 +42,11 @@ const faqs = [
 
 <ToolShell
   slug="office-metadata-wiper"
-  title="Office文書（Excel・Word）作成者・隠しメタデータ一括消去 | ブラウザ完結・サーバー送信なし"
-  description="社外へ送るOffice文書（.xlsx / .docx / .pptx）から、作成者名・最終保存者・会社名・編集履歴を一括抹消。ブラウザ完結・サーバー送信なし（0バイト保証）。"
+  title="Excel・Word・PowerPoint 作成者・プロパティ一括削除｜Office文書メタデータ消去・ブラウザ完結・サーバー送信なし"
+  description="社外へ送るExcel(.xlsx)・Word(.docx)・PowerPoint(.pptx)から作成者名・最終保存者・会社名・コメント作成者を一括削除。Office文書メタデータ消去・ブラウザ完結・サーバー送信なし（0バイト保証）。"
   canonicalPath="/office-metadata-wiper/"
-  h1="Office文書・作成者メタ消去"
-  subtitle="社外へ送るOffice文書の作成者名・最終保存者・会社名・履歴をブラウザ内で一括抹消（サーバー送信なし）。"
+  h1="Excel・Word 作成者・プロパティ一括削除"
+  subtitle="社外へ送るExcel・Word・PPT（Office文書）の作成者名・最終保存者・会社名・履歴をブラウザ内で一括消去（サーバー送信なし）。"
   whyTitle="「プロパティを消したつもり」で、下請け企業名が残る事故"
   howToSteps={howToSteps}
   faqs={faqs}
