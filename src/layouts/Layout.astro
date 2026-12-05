@@ -9,6 +9,7 @@ interface Props {
   noindex?: boolean; // 404 など検索結果に出さないページ
   allowAds?: boolean; // ツール実行ページでは false（外部通信完全0件）
   ogImage?: string;
+  pageType?: 'tool' | 'home' | 'hub' | 'page' | 'error';
 }
 
 const {
@@ -19,8 +20,10 @@ const {
   noindex = false,
   allowAds = true,
   ogImage = '/ogp.png',
+  pageType = 'page',
 } = Astro.props;
 const shouldLoadAds = allowAds && !noindex;
+const effectivePageType = noindex ? 'error' : pageType;
 const siteUrl = 'https://zeroleaktools.com';
 const fullCanonical = `${siteUrl}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
 const fullOgImage = `${siteUrl}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
@@ -33,18 +36,19 @@ const fullTitle = canonicalPath === '/' || title.includes('ZeroLeak')
   ? title
   : `${title} - ZeroLeak Tools`;
 
-const schemaOrg = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${siteUrl}/#website`,
-      "url": siteUrl,
-      "name": "ZeroLeak Tools (ゼロリーク・ツールズ)",
-      "description": "サーバー送信0バイト・完全ブラウザ完結のセキュア業務ツール群。給与明細PDFパスワード解除、個人情報CSV伏字化など。",
-      "inLanguage": "ja"
-    },
-    {
+const schemaGraph: any[] = [];
+if (effectivePageType !== 'error') {
+  schemaGraph.push({
+    "@type": "WebSite",
+    "@id": `${siteUrl}/#website`,
+    "url": siteUrl,
+    "name": "ZeroLeak Tools (ゼロリーク・ツールズ)",
+    "description": "サーバー送信0バイト・完全ブラウザ完結のセキュア業務ツール群。給与明細PDFパスワード解除、個人情報CSV伏字化など。",
+    "inLanguage": "ja",
+  });
+
+  if (effectivePageType === 'tool') {
+    schemaGraph.push({
       "@type": "WebApplication",
       "@id": fullCanonical,
       "url": fullCanonical,
@@ -55,12 +59,54 @@ const schemaOrg = {
       "offers": {
         "@type": "Offer",
         "price": "0",
-        "priceCurrency": "JPY"
+        "priceCurrency": "JPY",
+      },
+    });
+  } else if (effectivePageType === 'home') {
+    schemaGraph.push(
+      {
+        "@type": "CollectionPage",
+        "@id": fullCanonical,
+        "url": fullCanonical,
+        "name": title,
+        "description": description,
+      },
+      {
+        "@type": "ItemList",
+        "name": "ZeroLeak Tools 全ツール一覧",
+        "numberOfItems": tools.length,
+        "itemListElement": tools.map((t, idx) => ({
+          "@type": "ListItem",
+          "position": idx + 1,
+          "name": t.name,
+          "url": `${siteUrl}${t.href}`,
+        })),
       }
-    },
-    ...extraSchemaGraph
-  ]
-};
+    );
+  } else if (effectivePageType === 'page') {
+    const hasCustomPageNode = extraSchemaGraph.some(
+      (n) => n?.['@type'] === 'AboutPage' || n?.['@type'] === 'WebPage'
+    );
+    if (!hasCustomPageNode) {
+      schemaGraph.push({
+        "@type": "WebPage",
+        "@id": fullCanonical,
+        "url": fullCanonical,
+        "name": title,
+        "description": description,
+      });
+    }
+  }
+
+  schemaGraph.push(...extraSchemaGraph);
+}
+
+const schemaOrg = schemaGraph.length > 0
+  ? {
+      "@context": "https://schema.org",
+      "@graph": schemaGraph,
+    }
+  : null;
 ---
 
 <!doctype html>
@@ -72,6 +118,7 @@ const schemaOrg = {
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={fullCanonical} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light" />
@@ -99,7 +146,7 @@ const schemaOrg = {
     <meta name="twitter:image" content={fullOgImage} />
 
     <!-- JSON-LD -->
-    <script type="application/ld+json" set:html={JSON.stringify(schemaOrg)} />
+    {schemaOrg && <script type="application/ld+json" set:html={JSON.stringify(schemaOrg)} />}
   </head>
   <body class="flex flex-col min-h-screen bg-slate-50 text-slate-800 font-sans antialiased selection:bg-emerald-500 selection:text-white overflow-x-hidden">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-slate-900 focus:text-white focus:text-xs focus:font-bold">メインコンテンツへ移動</a>

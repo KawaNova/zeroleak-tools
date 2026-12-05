@@ -38,11 +38,12 @@ export interface ContractDiffResult {
 function myersDiff<T>(
   a: T[],
   b: T[],
-  equals: (x: T, y: T) => boolean = (x, y) => x === y
+  equals: (x: T, y: T) => boolean = (x, y) => x === y,
+  maxD = 2000
 ): { type: DiffChangeType; value: T }[] {
   const n = a.length;
   const m = b.length;
-  const max = n + m;
+  const max = Math.min(n + m, maxD);
   const v: Record<number, number> = { 1: 0 };
   const trace: Record<number, number>[] = [];
 
@@ -66,14 +67,18 @@ function myersDiff<T>(
       }
     }
   }
-  return backtrack(trace, a, b, equals);
+  // 差分が上限を超えた場合のO(N+M)安全フォールバック（ブラウザフリーズ防止）
+  return [
+    ...a.map((value) => ({ type: 'delete' as const, value })),
+    ...b.map((value) => ({ type: 'add' as const, value })),
+  ];
 }
 
 function backtrack<T>(
   trace: Record<number, number>[],
   a: T[],
   b: T[],
-  equals: (x: T, y: T) => boolean
+  _equals: (x: T, y: T) => boolean
 ): { type: DiffChangeType; value: T }[] {
   const result: { type: DiffChangeType; value: T }[] = [];
   let x = a.length;
@@ -94,32 +99,32 @@ function backtrack<T>(
     while (x > prevX && y > prevY) {
       x--;
       y--;
-      result.unshift({ type: 'equal', value: a[x] });
+      result.push({ type: 'equal', value: a[x] });
     }
     if (d > 0) {
       if (x === prevX) {
         y--;
-        result.unshift({ type: 'add', value: b[y] });
+        result.push({ type: 'add', value: b[y] });
       } else if (y === prevY) {
         x--;
-        result.unshift({ type: 'delete', value: a[x] });
+        result.push({ type: 'delete', value: a[x] });
       }
     }
   }
   while (x > 0 && y > 0) {
     x--;
     y--;
-    result.unshift({ type: 'equal', value: a[x] });
+    result.push({ type: 'equal', value: a[x] });
   }
   while (x > 0) {
     x--;
-    result.unshift({ type: 'delete', value: a[x] });
+    result.push({ type: 'delete', value: a[x] });
   }
   while (y > 0) {
     y--;
-    result.unshift({ type: 'add', value: b[y] });
+    result.push({ type: 'add', value: b[y] });
   }
-  return result;
+  return result.reverse();
 }
 
 /**
@@ -133,7 +138,7 @@ export function computeCharInlineDiff(oldText: string, newText: string): InlineC
 
   const oldTokens = tokenize(oldText);
   const newTokens = tokenize(newText);
-  const diffs = myersDiff(oldTokens, newTokens);
+  const diffs = myersDiff(oldTokens, newTokens, undefined, 400);
 
   const chunks: InlineChunk[] = [];
   for (const d of diffs) {

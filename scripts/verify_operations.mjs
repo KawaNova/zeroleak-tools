@@ -544,6 +544,19 @@ async function testContractDiffEngine() {
     console.log(`    Line ${cl.origLineNum}->${cl.modLineNum}: ${chunkDesc}`);
   }
   console.log('  ✔ [Test 9.1] Myers Diff Line & Inline Character Diff: PASSED');
+
+  // Test 9.2: 大規模契約書（1,500行）の高速差分パフォーマンス検証
+  const largeBase = Array.from({ length: 1500 }, (_, i) => `第${i + 1}条 本業務に関する基本条項の内容をここに定める。`).join('\n');
+  const largeMod = Array.from({ length: 1500 }, (_, i) =>
+    i % 200 === 50 ? `第${i + 1}条 本業務に関する改定条項（秘密保持期間を3年に延長）をここに定める。` : `第${i + 1}条 本業務に関する基本条項の内容をここに定める。`
+  ).join('\n');
+  const t0 = performance.now();
+  const largeDiff = computeDiff(largeBase, largeMod);
+  const diffMs = performance.now() - t0;
+  if (diffMs > 1000 || largeDiff.stats.changedLines < 5) {
+    throw new Error(`Large contract diff benchmark failed: ${diffMs.toFixed(1)}ms, changed=${largeDiff.stats.changedLines}`);
+  }
+  console.log(`  ✔ [Test 9.2] Large Contract (1,500 lines) Myers Diff Benchmark (${diffMs.toFixed(1)} ms): PASSED`);
 }
 
 async function testIdWatermarkEngine() {
@@ -1022,6 +1035,43 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
     }
   }
   console.log(`  ✔ [Test 16.5] Design system & hygiene audit across ${srcFiles.length} src files (0 violations): PASSED`);
+
+  // 6. JSON-LD ページ種別出し分け & PWA PNGアイコン／manifest ショートカット検証
+  for (const slug of toolSlugs) {
+    const html = fs.readFileSync(path.join(dist, slug, 'index.html'), 'utf-8');
+    if (!html.includes('"@type":"WebApplication"')) {
+      throw new Error(`Tool page dist/${slug}/index.html missing WebApplication JSON-LD`);
+    }
+  }
+  if (!homeHtml.includes('"@type":"CollectionPage"') || !homeHtml.includes('"@type":"ItemList"') || homeHtml.includes('"@type":"WebApplication"')) {
+    throw new Error('dist/index.html JSON-LD should declare CollectionPage + ItemList and exclude WebApplication');
+  }
+  for (const rel of ['privacy/index.html', 'pdf/index.html', 'dev/index.html', 'legal/index.html', 'about/index.html']) {
+    const html = fs.readFileSync(path.join(dist, rel), 'utf-8');
+    if (html.includes('"@type":"WebApplication"')) {
+      throw new Error(`Non-tool page dist/${rel} should not emit WebApplication JSON-LD`);
+    }
+  }
+  const notFoundHtml = fs.readFileSync(path.join(dist, '404.html'), 'utf-8');
+  if (notFoundHtml.includes('application/ld+json')) {
+    throw new Error('dist/404.html should not emit JSON-LD structured data');
+  }
+
+  for (const iconName of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+    const iconPath = path.join(dist, iconName);
+    if (!fs.existsSync(iconPath) || fs.statSync(iconPath).size < 1000) {
+      throw new Error(`Missing or invalid PWA icon: dist/${iconName}`);
+    }
+  }
+  const distManifest = JSON.parse(fs.readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf-8'));
+  const iconSizes = (distManifest.icons || []).map((ic) => ic.sizes);
+  if (!iconSizes.includes('192x192') || !iconSizes.includes('512x512') || !Array.isArray(distManifest.shortcuts) || distManifest.shortcuts.length < 4) {
+    throw new Error('dist/manifest.webmanifest missing 192x192 / 512x512 icons or 4 tool shortcuts');
+  }
+  if (!homeHtml.includes('apple-touch-icon.png')) {
+    throw new Error('dist/index.html missing apple-touch-icon link');
+  }
+  console.log('  ✔ [Test 16.6] Page-type JSON-LD & PWA PNG icons/shortcuts audit: PASSED');
 }
 
 async function main() {

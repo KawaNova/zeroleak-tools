@@ -8,7 +8,9 @@
     "sitemap": "node scripts/update_sitemap.mjs",
     "build": "node scripts/update_sitemap.mjs && astro build && node scripts/generate_sw.mjs",
     "preview": "astro preview --port 8105 --host",
-    "serve:dev": "node scripts/dev_serve.mjs"
+    "serve:dev": "node scripts/dev_serve.mjs",
+    "test:ops": "node --experimental-strip-types scripts/verify_operations.mjs",
+    "test:e2e": "node scripts/e2e_browser_audit.mjs"
   },
   "dependencies": {
     "@astrojs/tailwind": "^5.1.0",
