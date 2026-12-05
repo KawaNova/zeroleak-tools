@@ -20,11 +20,12 @@ const {
   allowAds = true,
   ogImage = '/ogp.png',
 } = Astro.props;
+const shouldLoadAds = allowAds && !noindex;
 const siteUrl = 'https://zeroleaktools.com';
 const fullCanonical = `${siteUrl}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
 const fullOgImage = `${siteUrl}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
 
-const cspContent = allowAds
+const cspContent = shouldLoadAds
   ? "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google; connect-src 'self' blob: data: https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google; img-src 'self' data: blob: https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google; frame-src 'self' https://*.google.com https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://*.googlesyndication.com https://*.google.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google; worker-src 'self' blob:; object-src 'none'; base-uri 'self';"
   : "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; connect-src 'self' blob: data:; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self';";
 
@@ -75,7 +76,7 @@ const schemaOrg = {
     <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light" />
 
-    {allowAds && (
+    {shouldLoadAds && (
       <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9978047733183188" crossorigin="anonymous"></script>
     )}
 

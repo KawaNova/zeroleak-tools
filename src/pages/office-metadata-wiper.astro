@@ -30,7 +30,7 @@ const faqs = [
   {
     question: 'メタデータを消去してもExcelやWordの表・文書レイアウトは壊れませんか？',
     answer:
-      '壊れません。Office Open XML標準に準拠し、メタデータを格納するプロパティ部分（docProps/core.xml, app.xml）のみを初期化し、本文（xl/worksheets/ や word/document.xml）のデータ・数式・マクロ構造には一切手を加えません。',
+      '壊れません。Office Open XML標準に準拠し、プロパティ情報（docProps/core.xml, app.xml, custom.xml）の消去と、コメント・変更履歴内の作成者実名の匿名化のみを行い、本文の表・数式・レイアウト構造は保持します。コメント本文やPowerPointの発表者ノートが残っている場合は自動で検出・警告します。',
   },
   {
     question: '複数のOfficeファイルを一度にまとめて消去できますか？',
@@ -102,6 +102,25 @@ const faqs = [
       </div>
     </div>
 
+    <!-- オプション＆消去対象範囲の明示 -->
+    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+      <label class="flex items-start gap-2.5 cursor-pointer select-none">
+        <input
+          id="anonymizeAuthorsToggle"
+          type="checkbox"
+          checked
+          class="mt-0.5 w-4 h-4 rounded border-slate-300 text-slate-900 accent-slate-900 shrink-0"
+        />
+        <span class="text-slate-900 leading-snug">
+          <strong class="font-bold">コメント・変更履歴の作成者実名も匿名化する</strong>
+          <span class="text-slate-600 block sm:inline sm:ml-1">（文書構造を壊さず作成者名のみ「Author」へ置換）</span>
+        </span>
+      </label>
+      <p class="text-[11px] text-slate-600 leading-relaxed pl-6">
+        対象範囲：文書プロパティ（core / app / custom）は完全消去。コメント本文・変更履歴の差分・PPT発表者ノート自体は本文保護のため検出・警告のみ行います。
+      </p>
+    </div>
+
     <!-- インラインエラー通知 -->
     <div id="officeErrorBanner" hidden role="alert" class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold"></div>
 
@@ -145,6 +164,18 @@ const faqs = [
       <div class="flex items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium">
         <span class="text-base select-none shrink-0" aria-hidden="true">🛡️</span>
         <span><strong>ゼロリークくん：</strong>Office文書のメタデータを消去しました！ファイルはこの端末内だけで再構築され、外部には送信されていません。</span>
+      </div>
+
+      <!-- コメント・変更履歴・発表者ノートの検出警告パネル -->
+      <div id="embeddedRiskAlert" class="hidden p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-2 leading-relaxed">
+        <div class="font-bold flex items-center gap-1.5 text-rose-950">
+          <span aria-hidden="true">⚠️</span>
+          <span>文書内にコメント・変更履歴・発表者ノート等の残存リスクを検出しました</span>
+        </div>
+        <ul id="embeddedRiskList" class="list-disc pl-5 space-y-1 text-rose-900"></ul>
+        <p class="text-[11px] text-rose-900/90 pt-1 border-t border-rose-200/80">
+          コメント本文・変更履歴の差分・PowerPoint発表者ノート自体は文書破損を防ぐため残しています。社外提出前に Word / Excel / PowerPoint 上で「変更の承諾」「コメント削除」「ノート確認」を実施してください。
+        </p>
       </div>
 
       <!-- 複数ファイル一覧（2件以上のとき表示） -->
@@ -201,6 +232,7 @@ const faqs = [
     const dropZone = document.getElementById('dropZoneOffice') as HTMLDivElement;
     const fileInput = document.getElementById('fileInputOffice') as HTMLInputElement;
     const sampleBtn = document.getElementById('loadSampleOfficeBtn') as HTMLButtonElement;
+    const anonymizeAuthorsToggle = document.getElementById('anonymizeAuthorsToggle') as HTMLInputElement | null;
     const errorBanner = document.getElementById('officeErrorBanner') as HTMLDivElement;
     const progressArea = document.getElementById('officeProgressArea') as HTMLDivElement;
     const progressLabel = document.getElementById('officeProgressLabel') as HTMLParagraphElement;
@@ -214,6 +246,8 @@ const faqs = [
     const reportList = document.getElementById('metadataReportList') as HTMLDivElement;
     const resultTimeText = document.getElementById('resultTimeText') as HTMLParagraphElement;
     const removedCountBadge = document.getElementById('removedCountBadge') as HTMLSpanElement;
+    const embeddedRiskAlert = document.getElementById('embeddedRiskAlert') as HTMLDivElement;
+    const embeddedRiskList = document.getElementById('embeddedRiskList') as HTMLUListElement;
     const multiFileSection = document.getElementById('multiFileSection') as HTMLDivElement;
     const multiFileCountLabel = document.getElementById('multiFileCountLabel') as HTMLSpanElement;
     const multiFileList = document.getElementById('multiFileList') as HTMLDivElement;
@@ -281,7 +315,9 @@ const faqs = [
             filename = item.name;
             buffer = item.buffer;
           }
-          const res = await wipeOfficeMetadata(buffer, filename);
+          const res = await wipeOfficeMetadata(buffer, filename, {
+            anonymizeAuthors: anonymizeAuthorsToggle?.checked ?? true,
+          });
           batch.push(res);
         } catch (err) {
           console.error('Office metadata wipe error:', err);
@@ -304,8 +340,46 @@ const faqs = [
       }
     }
 
+    function renderEmbeddedRisks(results: OfficeWipeResult[]) {
+      const risky = results.filter((r) => r.detectedMetadata.embeddedRisks?.hasHiddenRisk);
+      if (risky.length === 0) {
+        embeddedRiskAlert.classList.add('hidden');
+        embeddedRiskList.innerHTML = '';
+        return;
+      }
+
+      embeddedRiskAlert.classList.remove('hidden');
+      embeddedRiskList.innerHTML = risky
+        .map((r) => {
+          const risks = r.detectedMetadata.embeddedRisks;
+          const details: string[] = [];
+          if (risks.commentFiles.length > 0 || risks.commentAuthors.length > 0) {
+            const authorNote =
+              risks.commentAuthors.length > 0
+                ? `作成者: ${risks.commentAuthors.join(', ')}（${r.anonymizeAuthorsApplied ? '実名は "Author" に匿名化済' : '実名が未匿名化'}）`
+                : 'コメントXMLあり';
+            details.push(`コメント（${risks.commentFiles.length}ファイル / ${authorNote}）`);
+          }
+          if (risks.revisionCount > 0 || risks.revisionAuthors.length > 0) {
+            const revNote =
+              risks.revisionAuthors.length > 0
+                ? `作成者: ${risks.revisionAuthors.join(', ')}（${r.anonymizeAuthorsApplied ? '実名は "Author" に匿名化済' : '実名が未匿名化'}）`
+                : '変更履歴タグあり';
+            details.push(`変更履歴（${risks.revisionCount}箇所 / ${revNote}）`);
+          }
+          if (risks.speakerNotesFiles.length > 0) {
+            details.push(`PPT発表者ノート（${risks.speakerNotesFiles.length}スライド）`);
+          }
+          return `<li><strong class="text-rose-950">${escapeHtml(r.filename)}</strong>：${escapeHtml(details.join('・'))}</li>`;
+        })
+        .join('');
+    }
+
     function renderSingleReport(res: OfficeWipeResult) {
-      removedCountBadge.textContent = `消去完了: ${res.removedPropertiesCount}項目 (残存メタデータ 0件)`;
+      removedCountBadge.textContent =
+        res.anonymizedAuthorCount > 0
+          ? `消去完了: ${res.removedPropertiesCount}項目 / 作成者匿名化: ${res.anonymizedAuthorCount}箇所`
+          : `消去完了: ${res.removedPropertiesCount}項目 (残存メタデータ 0件)`;
       const meta = res.detectedMetadata;
       const items: { label: string; val?: string; icon: string }[] = [
         { label: '作成者名 (Creator)', val: meta.creator, icon: '👤' },
@@ -353,6 +427,7 @@ const faqs = [
       const totalCleanKb = (processedResults.reduce((acc, r) => acc + r.cleanedFileSize, 0) / 1024).toFixed(1);
 
       resultTimeText.textContent = `処理時間: ${elapsedSec}秒 (外部通信 0件) • 合計 ${totalOrigKb} KB → ${totalCleanKb} KB`;
+      renderEmbeddedRisks(processedResults);
 
       if (processedResults.length === 1) {
         const res = processedResults[0];
@@ -468,6 +543,7 @@ const faqs = [
     // リセット
     resetBtn?.addEventListener('click', () => {
       resultArea.classList.add('hidden');
+      embeddedRiskAlert.classList.add('hidden');
       hideError();
       processedResults = [];
       fileInput.value = '';

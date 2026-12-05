@@ -3,6 +3,15 @@
 // 外部通信0バイト・純粋クライアントサイド処理（JSZip使用）
 import JSZip from 'jszip';
 
+export interface OfficeEmbeddedRisks {
+  commentAuthors: string[];
+  commentFiles: string[];
+  revisionAuthors: string[];
+  revisionCount: number;
+  speakerNotesFiles: string[];
+  hasHiddenRisk: boolean;
+}
+
 export interface OfficeMetadata {
   creator?: string;
   lastModifiedBy?: string;
@@ -17,16 +26,124 @@ export interface OfficeMetadata {
   revision?: string;
   application?: string;
   totalPropertiesFound: number;
+  embeddedRisks: OfficeEmbeddedRisks;
+}
+
+export interface OfficeWipeOptions {
+  anonymizeAuthors?: boolean;
 }
 
 export interface OfficeWipeResult {
   cleanedBytes: Uint8Array;
   detectedMetadata: OfficeMetadata;
   removedPropertiesCount: number;
+  anonymizedAuthorCount: number;
+  anonymizeAuthorsApplied: boolean;
   filename: string;
   format: 'xlsx' | 'docx' | 'pptx';
   cleanedFileSize: number;
   originalFileSize: number;
+}
+
+function unescapeXml(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+async function inspectEmbeddedRisks(zip: JSZip): Promise<OfficeEmbeddedRisks> {
+  const commentAuthorSet = new Set<string>();
+  const revisionAuthorSet = new Set<string>();
+  const commentFiles: string[] = [];
+  const speakerNotesFiles: string[] = [];
+  let revisionCount = 0;
+
+  const pushAuthor = (target: Set<string>, raw: string) => {
+    const val = unescapeXml(raw).trim();
+    if (val && val !== 'Author') {
+      target.add(val);
+    }
+  };
+
+  for (const [entryPath, entry] of Object.entries(zip.files)) {
+    if (entry.dir) continue;
+
+    if (/^word\/comments(?:Extended|Ids|Extensible)?\.xml$/i.test(entryPath)) {
+      commentFiles.push(entryPath);
+      const xml = await entry.async('text');
+      for (const m of xml.matchAll(/\bw:author="([^"]+)"/gi)) {
+        pushAuthor(commentAuthorSet, m[1]);
+      }
+    } else if (/^word\/people\.xml$/i.test(entryPath)) {
+      const xml = await entry.async('text');
+      for (const m of xml.matchAll(/\bw:author="([^"]+)"/gi)) {
+        pushAuthor(commentAuthorSet, m[1]);
+      }
+    } else if (/^word\/(?:document|header\d*|footer\d*|footnotes|endnotes)\.xml$/i.test(entryPath)) {
+      const xml = await entry.async('text');
+      const revTags = xml.matchAll(
+        /<w:(?:ins|del|moveFrom|moveTo|rPrChange|pPrChange|sectPrChange|tblPrChange)\b[^>]*>/gi
+      );
+      for (const tagMatch of revTags) {
+        revisionCount++;
+        const authorMatch = tagMatch[0].match(/\bw:author="([^"]+)"/i);
+        if (authorMatch) {
+          pushAuthor(revisionAuthorSet, authorMatch[1]);
+        }
+      }
+    } else if (/^xl\/(?:comments\d*\.xml|threadedComments\/[^/]+\.xml)$/i.test(entryPath)) {
+      commentFiles.push(entryPath);
+      const xml = await entry.async('text');
+      for (const m of xml.matchAll(/<author>([^<]+)<\/author>/gi)) {
+        pushAuthor(commentAuthorSet, m[1]);
+      }
+    } else if (/^xl\/persons\/person\.xml$/i.test(entryPath)) {
+      const xml = await entry.async('text');
+      for (const m of xml.matchAll(/\bdisplayName="([^"]+)"/gi)) {
+        pushAuthor(commentAuthorSet, m[1]);
+      }
+    } else if (/^ppt\/comments\/[^/]+\.xml$/i.test(entryPath)) {
+      commentFiles.push(entryPath);
+    } else if (/^ppt\/authors\.xml$/i.test(entryPath)) {
+      const xml = await entry.async('text');
+      for (const m of xml.matchAll(/\bname="([^"]+)"/gi)) {
+        pushAuthor(commentAuthorSet, m[1]);
+      }
+    } else if (/^ppt\/notesSlides\/notesSlide\d+\.xml$/i.test(entryPath)) {
+      const xml = await entry.async('text');
+      let hasNoteText = false;
+      for (const m of xml.matchAll(/<a:t(?:\s+[^>]*)?>([\s\S]*?)<\/a:t>/gi)) {
+        const text = unescapeXml(m[1]).trim();
+        if (text && !/^\d+$/.test(text)) {
+          hasNoteText = true;
+          break;
+        }
+      }
+      if (hasNoteText) {
+        speakerNotesFiles.push(entryPath);
+      }
+    }
+  }
+
+  const commentAuthors = Array.from(commentAuthorSet);
+  const revisionAuthors = Array.from(revisionAuthorSet);
+  const hasHiddenRisk =
+    commentFiles.length > 0 ||
+    commentAuthors.length > 0 ||
+    revisionCount > 0 ||
+    speakerNotesFiles.length > 0;
+
+  return {
+    commentAuthors,
+    commentFiles,
+    revisionAuthors,
+    revisionCount,
+    speakerNotesFiles,
+    hasHiddenRisk,
+  };
 }
 
 /**
@@ -70,8 +187,10 @@ export function detectOfficeFormat(filename: string): 'xlsx' | 'docx' | 'pptx' {
  */
 export async function inspectOfficeMetadata(fileBytes: Uint8Array | ArrayBuffer): Promise<OfficeMetadata> {
   const zip = await JSZip.loadAsync(fileBytes);
+  const embeddedRisks = await inspectEmbeddedRisks(zip);
   const meta: OfficeMetadata = {
     totalPropertiesFound: 0,
+    embeddedRisks,
   };
 
   // 1. docProps/core.xml の走査
@@ -121,12 +240,15 @@ export async function inspectOfficeMetadata(fileBytes: Uint8Array | ArrayBuffer)
  */
 export async function wipeOfficeMetadata(
   fileBytes: Uint8Array | ArrayBuffer,
-  filename: string
+  filename: string,
+  options: OfficeWipeOptions = {}
 ): Promise<OfficeWipeResult> {
+  const anonymizeAuthors = options.anonymizeAuthors !== false;
   const originalSize = fileBytes instanceof Uint8Array ? fileBytes.byteLength : fileBytes.byteLength;
   const zip = await JSZip.loadAsync(fileBytes);
   const detectedMetadata = await inspectOfficeMetadata(fileBytes);
   let removedCount = 0;
+  let anonymizedAuthorCount = 0;
 
   // 1. docProps/core.xml のクリーンアップ
   const coreFile = zip.file('docProps/core.xml');
@@ -182,6 +304,108 @@ export async function wipeOfficeMetadata(
     removedCount++;
   }
 
+  // 4. コメント・変更履歴等の作成者実名の匿名化（構造保持）
+  if (anonymizeAuthors) {
+    for (const [entryPath, entry] of Object.entries(zip.files)) {
+      if (entry.dir) continue;
+
+      if (
+        /^word\/(?:comments(?:Extended|Ids|Extensible)?|people|document|header\d*|footer\d*|footnotes|endnotes)\.xml$/i.test(
+          entryPath
+        )
+      ) {
+        let xml = await entry.async('text');
+        let changed = false;
+
+        xml = xml.replace(/\bw:author="([^"]*)"/gi, (_m, val: string) => {
+          if (val && val !== 'Author') {
+            anonymizedAuthorCount++;
+            changed = true;
+            return 'w:author="Author"';
+          }
+          return _m;
+        });
+
+        xml = xml.replace(/\bw:initials="([^"]*)"/gi, (_m, val: string) => {
+          if (val) {
+            changed = true;
+            return 'w:initials=""';
+          }
+          return _m;
+        });
+
+        xml = xml.replace(
+          /<w:(?:comment|ins|del|moveFrom|moveTo|rPrChange|pPrChange|sectPrChange|tblPrChange)\b[^>]*>/gi,
+          (tag) => {
+            const stripped = tag.replace(/\s+w:date="[^"]*"/gi, '');
+            if (stripped !== tag) changed = true;
+            return stripped;
+          }
+        );
+
+        if (changed) {
+          zip.file(entryPath, xml);
+        }
+      } else if (/^xl\/comments\d*\.xml$/i.test(entryPath)) {
+        let xml = await entry.async('text');
+        let changed = false;
+        xml = xml.replace(/<author>([^<]*)<\/author>/gi, (_m, val: string) => {
+          if (val.trim() && val.trim() !== 'Author') {
+            anonymizedAuthorCount++;
+            changed = true;
+            return '<author>Author</author>';
+          }
+          return _m;
+        });
+        if (changed) {
+          zip.file(entryPath, xml);
+        }
+      } else if (/^xl\/persons\/person\.xml$/i.test(entryPath)) {
+        let xml = await entry.async('text');
+        let changed = false;
+        xml = xml.replace(/\bdisplayName="([^"]*)"/gi, (_m, val: string) => {
+          if (val && val !== 'Author') {
+            anonymizedAuthorCount++;
+            changed = true;
+            return 'displayName="Author"';
+          }
+          return _m;
+        });
+        xml = xml.replace(/\buserId="([^"]*)"/gi, (_m, val: string) => {
+          if (val) {
+            changed = true;
+            return 'userId=""';
+          }
+          return _m;
+        });
+        if (changed) {
+          zip.file(entryPath, xml);
+        }
+      } else if (/^ppt\/authors\.xml$/i.test(entryPath)) {
+        let xml = await entry.async('text');
+        let changed = false;
+        xml = xml.replace(/\bname="([^"]*)"/gi, (_m, val: string) => {
+          if (val && val !== 'Author') {
+            anonymizedAuthorCount++;
+            changed = true;
+            return 'name="Author"';
+          }
+          return _m;
+        });
+        xml = xml.replace(/\binitials="([^"]*)"/gi, (_m, val: string) => {
+          if (val) {
+            changed = true;
+            return 'initials=""';
+          }
+          return _m;
+        });
+        if (changed) {
+          zip.file(entryPath, xml);
+        }
+      }
+    }
+  }
+
   // 再圧縮
   const cleanedBytes = await zip.generateAsync({
     type: 'uint8array',
@@ -193,6 +417,8 @@ export async function wipeOfficeMetadata(
     cleanedBytes,
     detectedMetadata,
     removedPropertiesCount: Math.max(removedCount, detectedMetadata.totalPropertiesFound),
+    anonymizedAuthorCount,
+    anonymizeAuthorsApplied: anonymizeAuthors,
     filename,
     format: detectOfficeFormat(filename),
     cleanedFileSize: cleanedBytes.byteLength,
@@ -214,6 +440,7 @@ export async function generateSampleOfficeDocx(): Promise<Uint8Array> {
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>`
@@ -230,19 +457,45 @@ export async function generateSampleOfficeDocx(): Promise<Uint8Array> {
 </Relationships>`
   );
 
-  // word/document.xml
+  // word/_rels/document.xml.rels
+  zip.file(
+    'word/_rels/document.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>
+</Relationships>`
+  );
+
+  // word/document.xml（変更履歴入り）
   zip.file(
     'word/document.xml',
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>
     <w:p>
+      <w:commentRangeStart w:id="0"/>
       <w:r>
         <w:t>社外秘 新規事業計画書（提携候補先への提示資料）</w:t>
       </w:r>
+      <w:commentRangeEnd w:id="0"/>
+      <w:r><w:commentReference w:id="0"/></w:r>
+      <w:ins w:id="1" w:author="下請け 田中太郎" w:date="2026-10-20T09:00:00Z">
+        <w:r><w:t>（外注レビュー追記）</w:t></w:r>
+      </w:ins>
     </w:p>
   </w:body>
 </w:document>`
+  );
+
+  // word/comments.xml（コメント作成者名入り）
+  zip.file(
+    'word/comments.xml',
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:comment w:id="0" w:author="外注先 山田花子" w:date="2026-10-21T14:30:00Z" w:initials="YH">
+    <w:p><w:r><w:t>原価計算の見直しが必要です</w:t></w:r></w:p>
+  </w:comment>
+</w:comments>`
   );
 
   // docProps/core.xml（機密情報入り）

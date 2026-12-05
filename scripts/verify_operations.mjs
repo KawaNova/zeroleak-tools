@@ -9,6 +9,7 @@ import {
   inspectImageMetadata,
   stripImageMetadataLossless,
   createZipArchive,
+  detectImageFormat,
 } from '../src/utils/exif.ts';
 import { applyRegionEffect } from '../src/utils/mosaic.ts';
 import {
@@ -223,6 +224,38 @@ async function testExifAndZip() {
     throw new Error('Invalid ZIP header signature');
   }
   console.log(`  ✔ [Test 3.2] In-Browser ZIP Archive Generation (${zipBytes.length} bytes): PASSED`);
+
+  // [Test 3.3] 縦向き写真 Orientation タグ検出＆HEIC形式判別
+  const orientedApp1 = new Uint8Array([
+    0xff, 0xe1, 0x00, 0x22, // APP1 marker + length (34 bytes -> total segment 36 bytes)
+    0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // "Exif\0\0"
+    0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, // TIFF II header
+    0x01, 0x00, // 1 entry in IFD0
+    0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, // Orientation = 6
+    0x00, 0x00, 0x00, 0x00, // Next IFD = 0
+  ]);
+  const orientedJpeg = new Uint8Array([0xff, 0xd8, ...orientedApp1, ...dummyScan]);
+  const orientBefore = inspectImageMetadata(orientedJpeg);
+  if (orientBefore.orientation !== 6 || !orientBefore.hasNonStandardOrientation) {
+    throw new Error(`Orientation tag detection failed: ${JSON.stringify(orientBefore)}`);
+  }
+  const orientCleaned = stripImageMetadataLossless(orientedJpeg);
+  const orientAfter = inspectImageMetadata(orientCleaned.cleanedBytes);
+  if (orientAfter.hasExif || orientAfter.orientation !== undefined) {
+    throw new Error(`Orientation EXIF not cleared after lossless strip: ${JSON.stringify(orientAfter)}`);
+  }
+
+  const fakeHeic = new Uint8Array([
+    0x00, 0x00, 0x00, 0x18,
+    0x66, 0x74, 0x79, 0x70, // "ftyp"
+    0x68, 0x65, 0x69, 0x63, // "heic"
+    0x00, 0x00, 0x00, 0x00,
+  ]);
+  const heicReport = inspectImageMetadata(fakeHeic);
+  if (detectImageFormat(fakeHeic) !== 'heic' || heicReport.format !== 'heic') {
+    throw new Error(`HEIC detection failed: ${JSON.stringify(heicReport)}`);
+  }
+  console.log('  ✔ [Test 3.3] Portrait Orientation Detection & HEIC Guard: PASSED');
 }
 
 async function testOfficeMetadataWiperEngine() {
@@ -245,6 +278,24 @@ async function testOfficeMetadataWiperEngine() {
     throw new Error('Confidential Office metadata leaked after wipe');
   }
   console.log('  ✔ [Test 4.1] Office Document Metadata Deep Clean: PASSED');
+
+  if (
+    !before.embeddedRisks.hasHiddenRisk ||
+    !before.embeddedRisks.commentAuthors.includes('外注先 山田花子') ||
+    !before.embeddedRisks.revisionAuthors.includes('下請け 田中太郎') ||
+    before.embeddedRisks.revisionCount < 1
+  ) {
+    throw new Error(`Embedded Office risks detection failed: ${JSON.stringify(before.embeddedRisks)}`);
+  }
+  if (
+    wipeRes.anonymizedAuthorCount < 2 ||
+    after.embeddedRisks.commentAuthors.length !== 0 ||
+    after.embeddedRisks.revisionAuthors.length !== 0 ||
+    !after.embeddedRisks.hasHiddenRisk
+  ) {
+    throw new Error(`Embedded author anonymization failed: ${JSON.stringify({ wipeResCount: wipeRes.anonymizedAuthorCount, afterRisks: after.embeddedRisks })}`);
+  }
+  console.log(`  ✔ [Test 4.2] Office Comment/Revision Author Anonymization (${wipeRes.anonymizedAuthorCount} replaced) & Residual Risk Warning: PASSED`);
 }
 
 async function testMosaicPixelEngine() {
@@ -897,19 +948,19 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
     'adtrafficquality.google',
   ];
 
-  // 1. 全10ツール実行ページに広告スクリプト・第三者ドメインが1文字も無いこと + 厳格CSP
-  for (const slug of toolSlugs) {
-    const html = fs.readFileSync(path.join(dist, slug, 'index.html'), 'utf-8');
+  // 1. 全10ツール実行ページ + /404/ に広告スクリプト・第三者ドメインが1文字も無いこと + 厳格CSP
+  for (const rel of [...toolSlugs.map((slug) => `${slug}/index.html`), '404.html']) {
+    const html = fs.readFileSync(path.join(dist, rel), 'utf-8');
     for (const banned of bannedAdStrings) {
       if (html.includes(banned)) {
-        throw new Error(`External/Ad domain "${banned}" leaked into tool page dist/${slug}/index.html`);
+        throw new Error(`External/Ad domain "${banned}" leaked into dist/${rel}`);
       }
     }
     if (!html.includes("frame-src 'none'")) {
-      throw new Error(`Strict CSP (frame-src 'none') missing in tool page dist/${slug}/index.html`);
+      throw new Error(`Strict CSP (frame-src 'none') missing in dist/${rel}`);
     }
   }
-  console.log(`  ✔ [Test 16.1] All ${toolSlugs.length} tool pages load ZERO ad scripts & enforce strict self-only CSP: PASSED`);
+  console.log(`  ✔ [Test 16.1] All ${toolSlugs.length} tool pages + 404 load ZERO ad scripts & enforce strict self-only CSP: PASSED`);
 
   // 2. 非ツールページに AdSense スクリプトが維持されていること
   for (const rel of nonToolRoutes) {
@@ -920,17 +971,24 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
   }
   console.log(`  ✔ [Test 16.2] Non-tool pages (${nonToolRoutes.length} routes) retain AdSense script: PASSED`);
 
-  // 3. dist/_headers に Permissions-Policy と全10ツールの厳格 CSP ルールが存在すること
+  // 3. dist/_headers にキャッシュヘッダ・Permissions-Policy・全10ツールのCSPデタッチ指定が存在すること
   const headersContent = fs.readFileSync(path.join(dist, '_headers'), 'utf-8');
   if (!headersContent.includes('Permissions-Policy: camera=(), microphone=(), geolocation=()')) {
     throw new Error('dist/_headers missing strict Permissions-Policy');
   }
+  if (!/\/sw\.js[\r\n]+\s+Cache-Control:\s*no-cache/.test(headersContent)) {
+    throw new Error('dist/_headers missing no-cache rule for /sw.js');
+  }
+  if (!/\/_astro\/\*[\r\n]+\s+Cache-Control:[^\r\n]*immutable/.test(headersContent)) {
+    throw new Error('dist/_headers missing immutable cache rule for /_astro/*');
+  }
   for (const slug of toolSlugs) {
-    if (!headersContent.includes(`/${slug}/*`)) {
-      throw new Error(`dist/_headers missing route CSP override for /${slug}/*`);
+    const blockRegex = new RegExp(`/${slug}/\\*[\\r\\n]+\\s+!\\s+Content-Security-Policy[\\r\\n]+\\s+Content-Security-Policy:`);
+    if (!blockRegex.test(headersContent)) {
+      throw new Error(`dist/_headers missing "! Content-Security-Policy" detach directive for /${slug}/*`);
     }
   }
-  console.log('  ✔ [Test 16.3] dist/_headers strict Permissions-Policy & 10 tool CSP rules: PASSED');
+  console.log('  ✔ [Test 16.3] dist/_headers cache rules, Permissions-Policy & 10 tool detached CSP rules: PASSED');
 
   // 4. OGP 画像 & メタタグ検証
   const ogpFile = path.join(dist, 'ogp.png');

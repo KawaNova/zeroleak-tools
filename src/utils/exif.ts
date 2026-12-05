@@ -2,11 +2,13 @@
 // ブラウザ内完結（外部通信0バイト）のEXIF・GPS・メタデータ解析＆ロスレス消去＆ZIP一括生成ユーティリティ
 
 export interface ImageMetadataReport {
-  format: 'jpeg' | 'png' | 'webp' | 'unknown';
+  format: 'jpeg' | 'png' | 'webp' | 'heic' | 'unknown';
   hasExif: boolean;
   hasGps: boolean;
   hasXmpOrIptc: boolean;
   hasComment: boolean;
+  orientation?: number;
+  hasNonStandardOrientation: boolean;
   gpsCoordText?: string;
   cameraText?: string;
   dateTimeText?: string;
@@ -18,7 +20,7 @@ export interface ImageMetadataReport {
 /**
  * 画像バイナリのフォーマットを判定する
  */
-export function detectImageFormat(bytes: Uint8Array): 'jpeg' | 'png' | 'webp' | 'unknown' {
+export function detectImageFormat(bytes: Uint8Array): 'jpeg' | 'png' | 'webp' | 'heic' | 'unknown' {
   if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
     return 'jpeg';
   }
@@ -47,6 +49,19 @@ export function detectImageFormat(bytes: Uint8Array): 'jpeg' | 'png' | 'webp' | 
     bytes[11] === 0x50 // P
   ) {
     return 'webp';
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[4] === 0x66 && // f
+    bytes[5] === 0x74 && // t
+    bytes[6] === 0x79 && // y
+    bytes[7] === 0x70 // p
+  ) {
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+    const heicBrands = ['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1', 'heim', 'heis', 'hevm', 'hevs'];
+    if (heicBrands.includes(brand)) {
+      return 'heic';
+    }
   }
   return 'unknown';
 }
@@ -108,6 +123,15 @@ function parseTiffExif(tiffBytes: Uint8Array, report: ImageMetadataReport): void
       make = readAscii(valueOffset, count);
     } else if (tag === 0x0110 && type === 2) {
       model = readAscii(valueOffset, count);
+    } else if (tag === 0x0112 && type === 3 && count >= 1) {
+      const orient = getU16(entryOffset + 8);
+      if (orient >= 1 && orient <= 8) {
+        report.orientation = orient;
+        if (orient !== 1) {
+          report.hasNonStandardOrientation = true;
+          report.detectedTags.push(`画像向きタグ (Orientation=${orient})`);
+        }
+      }
     } else if (tag === 0x0131 && type === 2) {
       const sw = readAscii(valueOffset, count);
       if (sw) report.softwareText = sw;
@@ -212,6 +236,7 @@ export function inspectImageMetadata(bytes: Uint8Array): ImageMetadataReport {
     hasGps: false,
     hasXmpOrIptc: false,
     hasComment: false,
+    hasNonStandardOrientation: false,
     metadataByteCount: 0,
     detectedTags: [],
   };
@@ -525,16 +550,21 @@ export async function stripImageMetadataCanvas(
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
 
-  const outBlob: Blob = await new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('Canvasエンコードに失敗しました'))),
-      mime,
-      format === 'png' ? undefined : 0.92
-    );
-  });
+  try {
+    const outBlob: Blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Canvasエンコードに失敗しました'))),
+        mime,
+        format === 'png' ? undefined : 0.92
+      );
+    });
 
-  const buf = await outBlob.arrayBuffer();
-  return new Uint8Array(buf);
+    const buf = await outBlob.arrayBuffer();
+    return new Uint8Array(buf);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 /**
