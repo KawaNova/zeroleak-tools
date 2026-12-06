@@ -16,5 +16,5 @@
 
 ## コピー・SGO/GEO・新規ツールチェックリスト
 - **物理的事実の記述**: 「安心・安全」等の抽象定型句を排し、「クラウド送信 0 バイト（PC メモリ完結）」「F12 Network で確認可」「墨消しでコピペ抜けゼロ」等の構造・検証可能事実を書く。
-- **SGO / GEO・JSON-LD・PWA**: 実用ツール主役の方針に加え、JSON-LD はページ種別で出し分ける（ツール=`WebApplication`+`HowTo`+`FAQPage`、トップ=`CollectionPage`+`ItemList`、ハブ=`BreadcrumbList`+`CollectionPage`+`FAQPage`、`404`=JSON-LD 出力なし）。`public/ogp.png`（1200×630）・PWA PNG アイコン（180/192/512px）・主要ツール `shortcuts`・`llms.txt`・BtoB 向けセキュリティ仕様書出力（`body.printing-security-spec` スコープ印刷）を維持する。
+- **SGO / GEO・JSON-LD・PWA・クロール衛生**: JSON-LD はページ種別で出し分ける（ツール=`ToolShell.astro` 自動生成の `BreadcrumbList`+`HowTo`+`FAQPage`、トップ=`CollectionPage`+`ItemList`、ハブ=`BreadcrumbList`+`CollectionPage`+`FAQPage`、`404`=出力なし）。廃止ツールルートは `public/_redirects` で 301（`/local-whisper` 等）、サンプル素材は `robots.txt` で `Disallow: /sample_` とする。`public/ogp.png`（1200×630）・PWA PNG アイコン（180/192/512px）・主要ツール `shortcuts`・`llms.txt`・BtoB 向けセキュリティ仕様書出力（`body.printing-security-spec` スコープ印刷）を維持する。
 - **新規/改修 6 点確認 ([docs/TOOLS.md](docs/TOOLS.md))**: ①複合キーワードのタイトル/H1 ②`HowTo`/`FAQPage` JSON-LD ③ワンクリック検証サンプル（`ToolShell` `slot="sample-button"`）④`SecuritySpecModal` ⑤`tools.ts`・`RelatedTools`・フッター回遊統合 ⑥`scripts/verify_operations.mjs` 登録。
