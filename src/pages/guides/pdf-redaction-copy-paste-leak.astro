@@ -1,0 +1,160 @@
+---
+import GuideLayout from '../../components/GuideLayout.astro';
+import RedactionDemo from '../../components/RedactionDemo.astro';
+
+const faqs = [
+  {
+    question: 'PDFに黒い四角形を重ねて再保存しただけなら、本当にコピペで読めてしまいますか？',
+    answer:
+      'はい。PDFは「文字データ（テキスト層）」と「上に描かれた図形（注釈・矩形）」を別々の層で保持するため、見た目が真っ黒でもマウスでドラッグ選択したり「Ctrl+A → コピー」したりすると下の文字がそのまま抜けます。',
+  },
+  {
+    question: '無料のオンラインPDF黒塗りサイトを使うと何が危険ですか？',
+    answer:
+      '多くの無料変換・編集サイトはファイルを一度外部サーバーへ送信して処理します。そもそも黒塗りしたい個人情報・契約金額・社外秘文書を第三者サーバーに預けること自体が漏洩リスクや社内規程違反につながります。',
+  },
+  {
+    question: 'ZeroLeakの「機密PDF 完全黒塗り・墨消し」で処理したPDFから文字は復元できませんか？',
+    answer:
+      '本ツールは対象ページをCanvas上で高精細画像化し、黒塗り箇所のピクセル自体を塗り潰したうえでテキスト層を持たないPDFとして再構築します。テキスト選択・PDF内検索・レイヤー分解のいずれを行っても、黒塗り下の文字は存在しません。',
+  },
+];
+---
+
+<GuideLayout
+  slug="pdf-redaction-copy-paste-leak"
+  title="PDFの黒塗りがコピペで抜ける原因と完全対策｜復元できない墨消し方法とソフト比較"
+  description="黒い四角形や注釈で隠したPDFは「全選択→コピー」で文字が漏洩します。3秒体験デモで仕組みを確認し、ブラウザ完結の無料墨消しとAdobe Acrobat等のソフト比較を解説します。"
+  canonicalPath="/guides/pdf-redaction-copy-paste-leak/"
+  h1="PDFの黒塗りがコピペで抜ける原因と完全対策"
+  shortTitle="PDF黒塗りコピペ漏れ対策"
+  category="PDF・墨消し"
+  lead="PDFの「黒塗り」がコピペで抜けてしまう原因は、見た目だけ黒い図形を重ねて裏側の文字データを残しているためです。確実に文字を消す方法と、用途別のおすすめツールを比較します。"
+  publishedAt="2026-12-27"
+  relatedToolSlugs={['pdf-redaction', 'local-mosaic']}
+  faqs={faqs}
+>
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      結論：図形やマーカーを重ねただけの黒塗りは漏洩する
+    </h2>
+    <p>
+      請求書・見積書・契約書・開示資料を提出する前に、PDF閲覧ソフトの「四角形ツール」やWord/PowerPointの黒い図形で文字を隠していませんか？
+      そのままPDF保存すると、<strong>画面上は真っ黒に見えても内部には元の文字コードがそのまま残ります</strong>。
+    </p>
+    <p>
+      受領者が <code>Ctrl+A</code>（全選択）→ <code>Ctrl+C</code>（コピー）してメモ帳へ貼り付けるだけで、黒塗りの下にあった氏名・住所・金額が丸ごと読めてしまいます。
+    </p>
+  </section>
+
+  <section class="space-y-2">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      3秒体験：図形の黒塗りと不可逆黒塗りの違い
+    </h2>
+    <RedactionDemo />
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      よくある危険な黒塗りパターン 3 選
+    </h2>
+    <ul class="space-y-2.5 list-disc pl-5">
+      <li>
+        <strong class="text-slate-900">Word・Excel・PowerPointで黒い図形を載せてPDF出力：</strong>
+        図形の背面にあるテキストがそのままPDFのテキスト層へ書き出されます。図形を削除したり選択したりすると文字が露出します。
+      </li>
+      <li>
+        <strong class="text-slate-900">PDF閲覧ソフトの「図形注釈・マーカー」で塗り潰し：</strong>
+        「墨消し専用機能」ではなく注釈レイヤーに黒線を引いただけの状態です。PDF編集ソフトで注釈を動かすだけで簡単に剥がせます。
+      </li>
+      <li>
+        <strong class="text-slate-900">半透明ペン・薄い色でのマスキング：</strong>
+        スマホの画面編集や蛍光ペンツールは不透明度が100%でない場合があり、コントラスト調整や拡大で元の文字が判読されます。
+      </li>
+    </ul>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      コピペ復元を防ぐ確実な墨消し方法（2パターン）
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="p-4 rounded-xl bg-white border border-emerald-200 space-y-2">
+        <h3 class="text-sm font-bold text-slate-900">① 無料で今すぐ1〜数枚を安全に墨消し</h3>
+        <p class="text-xs text-slate-700 leading-relaxed">
+          社外秘ファイルをクラウドへ送信したくない場合は、ブラウザ内でページを画像化（ラスタライズ）し画素を破壊するツールが確実です。
+        </p>
+        <a
+          href="/pdf-redaction/"
+          class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+        >
+          機密PDF 完全墨消しツールを開く →
+        </a>
+      </div>
+      <div class="p-4 rounded-xl bg-white border border-slate-200 space-y-2">
+        <h3 class="text-sm font-bold text-slate-900">② テキスト検索性を残したまま継続業務で使う</h3>
+        <p class="text-xs text-slate-700 leading-relaxed">
+          大量のPDFや、黒塗り箇所以外の文字検索機能を残したい法務・総務業務では、専用の墨消し機能（テキストオブジェクト削除）を備えた有償PDF編集ソフトが向いています。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      用途別：PDF墨消しツール・ソフト比較
+    </h2>
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full text-xs text-left border-collapse min-w-[540px]">
+        <thead class="bg-slate-50 text-slate-900">
+          <tr>
+            <th class="p-3 border-b border-slate-200 font-bold">ツール・ソフト</th>
+            <th class="p-3 border-b border-slate-200 font-bold">墨消し方式</th>
+            <th class="p-3 border-b border-slate-200 font-bold">ファイル送信</th>
+            <th class="p-3 border-b border-slate-200 font-bold">向いている用途</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 text-slate-700">
+          <tr>
+            <td class="p-3 font-bold text-slate-900">
+              <a href="/pdf-redaction/" class="text-emerald-800 underline">ZeroLeak PDF墨消し</a>
+            </td>
+            <td class="p-3">Canvas画素破壊・再構築</td>
+            <td class="p-3 font-bold text-emerald-800">なし（0バイト）</td>
+            <td class="p-3">無料で単発〜数ページの確実な墨消し</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">
+              <a href="https://www.adobe.com/jp/acrobat.html" target="_blank" rel="noopener noreferrer" class="text-slate-900 underline">Adobe Acrobat Pro ↗</a>
+            </td>
+            <td class="p-3">専用墨消し（文字削除）</td>
+            <td class="p-3">ローカル保存可</td>
+            <td class="p-3">他箇所の文字検索を残す法人・法務業務</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">
+              <a href="https://pdf.wondershare.jp/" target="_blank" rel="noopener noreferrer" class="text-slate-900 underline">PDFelement ↗</a>
+            </td>
+            <td class="p-3">専用墨消し（文字削除）</td>
+            <td class="p-3">デスクトップ版可</td>
+            <td class="p-3">コストを抑えて継続的にPDF編集・墨消し</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs text-slate-600">
+      ※ 価格・対応機能・ライセンス形態は変更される場合があるため、各公式サイトの最新情報をご確認ください。
+    </p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      提出前 30 秒セルフチェック（3項目）
+    </h2>
+    <ol class="space-y-2 list-decimal pl-5">
+      <li><strong class="text-slate-900">全選択コピペ確認：</strong>処理後のPDFを開き <code>Ctrl+A → Ctrl+C</code> でメモ帳に貼って、隠した文字が出ないか確認する。</li>
+      <li><strong class="text-slate-900">PDF内検索確認：</strong><code>Ctrl+F</code> で黒塗りした氏名や金額を検索し「0件」になることを確認する。</li>
+      <li><strong class="text-slate-900">プロパティ確認：</strong>PDFの「文書プロパティ」に作成者名や元ファイル名が残っていないことを確認する。</li>
+    </ol>
+  </section>
+</GuideLayout>

@@ -7,9 +7,8 @@ interface Props {
   canonicalPath?: string;
   extraSchemaGraph?: any[];
   noindex?: boolean; // 404 など検索結果に出さないページ
-  allowAds?: boolean; // ツール実行ページでは false（外部通信完全0件）
   ogImage?: string;
-  pageType?: 'tool' | 'home' | 'hub' | 'page' | 'error';
+  pageType?: 'tool' | 'home' | 'hub' | 'guide' | 'page' | 'error';
 }
 
 const {
@@ -18,19 +17,15 @@ const {
   canonicalPath = '/',
   extraSchemaGraph = [],
   noindex = false,
-  allowAds = true,
   ogImage = '/ogp.png',
   pageType = 'page',
 } = Astro.props;
-const shouldLoadAds = allowAds && !noindex;
 const effectivePageType = noindex ? 'error' : pageType;
 const siteUrl = 'https://zeroleaktools.com';
 const fullCanonical = `${siteUrl}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
 const fullOgImage = `${siteUrl}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
 
-const cspContent = shouldLoadAds
-  ? "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google; connect-src 'self' blob: data: https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google; img-src 'self' data: blob: https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google; frame-src 'self' https://*.google.com https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://*.googlesyndication.com https://*.google.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google; worker-src 'self' blob:; object-src 'none'; base-uri 'self';"
-  : "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; connect-src 'self' blob: data:; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self';";
+const cspContent = "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; connect-src 'self' blob: data:; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self';";
 
 const fullTitle = canonicalPath === '/' || title.includes('ZeroLeak')
   ? title
@@ -123,11 +118,7 @@ const schemaOrg = schemaGraph.length > 0
     <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light" />
 
-    {shouldLoadAds && (
-      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9978047733183188" crossorigin="anonymous"></script>
-    )}
-
-    <!-- CSP: ツール実行ページは外部通信を完全遮断、一覧・案内ページはAdSenseのみ許可 -->
+    <!-- CSP: 全ページで外部通信・第三者広告・トラッカーを完全遮断 -->
     <meta http-equiv="Content-Security-Policy" content={cspContent} />
 
     <!-- OGP / SNS Card -->
@@ -165,19 +156,26 @@ const schemaOrg = schemaGraph.length > 0
           </span>
         </a>
 
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="flex items-center gap-0.5 sm:gap-2 shrink-0">
           <a
             href="/"
-            class={`inline-flex items-center min-h-[44px] text-xs font-semibold px-2.5 rounded-lg transition ${canonicalPath === '/' ? 'text-emerald-800 bg-emerald-50' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'}`}
+            class={`inline-flex items-center min-h-[44px] text-xs font-semibold px-1.5 sm:px-2.5 rounded-lg whitespace-nowrap transition ${canonicalPath === '/' ? 'text-emerald-800 bg-emerald-50' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'}`}
           >
             <span class="sm:hidden">ツール</span>
             <span class="hidden sm:inline">ツール一覧</span>
           </a>
           <a
-            href="/legal/"
-            class={`inline-flex items-center min-h-[44px] text-xs font-semibold px-2.5 rounded-lg transition ${canonicalPath === '/legal/' ? 'text-emerald-800 bg-emerald-50' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'}`}
+            href="/guides/"
+            class={`inline-flex items-center min-h-[44px] text-xs font-semibold px-1.5 sm:px-2.5 rounded-lg whitespace-nowrap transition ${canonicalPath.startsWith('/guides') ? 'text-emerald-800 bg-emerald-50' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'}`}
           >
-            <span class="sm:hidden">利用規約</span>
+            <span class="sm:hidden">ガイド</span>
+            <span class="hidden sm:inline">解説ガイド</span>
+          </a>
+          <a
+            href="/legal/"
+            class={`inline-flex items-center min-h-[44px] text-xs font-semibold px-1.5 sm:px-2.5 rounded-lg whitespace-nowrap transition ${canonicalPath === '/legal/' ? 'text-emerald-800 bg-emerald-50' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'}`}
+          >
+            <span class="sm:hidden">規約</span>
             <span class="hidden sm:inline">利用規約・プライバシー</span>
           </a>
         </div>
@@ -210,6 +208,7 @@ const schemaOrg = schemaGraph.length > 0
           {tools.map((t) => (
             <a href={t.href} class="inline-flex items-center min-h-[44px] hover:text-emerald-700 hover:underline transition">{t.shortName ?? t.name}</a>
           ))}
+          <a href="/guides/" class="inline-flex items-center min-h-[44px] hover:text-emerald-700 hover:underline transition">解説ガイド</a>
           <a href="/about/" class="inline-flex items-center min-h-[44px] hover:text-emerald-700 hover:underline transition">運営者情報・お問い合わせ</a>
           <a href="/legal/" class="inline-flex items-center min-h-[44px] hover:text-emerald-700 hover:underline transition">免責事項・プライバシー規約</a>
         </nav>

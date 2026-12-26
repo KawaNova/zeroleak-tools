@@ -1,0 +1,158 @@
+---
+import GuideLayout from '../../components/GuideLayout.astro';
+
+const faqs = [
+  {
+    question: '民間の会員登録や口座開設で、マイナンバーカードの裏面コピーを求められたら？',
+    answer:
+      '番号法で定められた法令上の手続（税・社会保障等）以外では、マイナンバー（個人番号）の提供・コピー収集は制限されています。一般的な本人確認であれば表面のみ提出するのが基本です。迷った場合は提出先に根拠と表面のみの可否を確認してください。',
+  },
+  {
+    question: '確定申告の書面提出でマイナンバーカードを貼るとき、裏面も黒塗りしますか？',
+    answer:
+      'いいえ。確定申告の書面提出など「番号確認」が必要な手続では、裏面の個人番号を確認するために表面・裏面の両面の写しが求められます。誤って必要な番号まで黒塗りすると不備になるため、必ず提出先の案内を確認してください。',
+  },
+  {
+    question: 'スマホで撮った身分証画像をSNSや無料加工サイトで黒塗りしてはいけませんか？',
+    answer:
+      '無料の画像編集サイトの中には画像を外部サーバーへ送信するものがあり、無加工の身分証データを第三者へ渡すリスクがあります。加工はブラウザ内完結・外部送信なしで行い、提出目的の透かしも併用すると不正転用の抑止につながります。',
+  },
+];
+---
+
+<GuideLayout
+  slug="mynumber-copy-masking-submit"
+  title="マイナンバーのコピー黒塗り提出ルールと安全な加工手順｜裏面・住民票の注意点"
+  description="マイナンバーカード表面・裏面のコピー制限、住民票等のマイナンバー記載書類を黒塗り（マスキング）して提出する際の注意点、ブラウザ完結での安全な加工手順を官公庁ガイドラインに基づき整理します。"
+  canonicalPath="/guides/mynumber-copy-masking-submit/"
+  h1="マイナンバー コピー黒塗り提出と安全な加工手順"
+  shortTitle="マイナンバー黒塗り提出"
+  category="マイナンバー・本人確認"
+  lead="マイナンバー記載書類をコピー・画像提出する際は、「どこを隠すべきか」と「復元されない方法で隠すか」の両方が重要です。官公庁の公開ガイドラインを参考に実務チェックポイントを整理します。"
+  publishedAt="2026-12-27"
+  relatedToolSlugs={['local-mosaic', 'id-watermark']}
+  faqs={faqs}
+>
+  <aside class="p-3.5 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-900 leading-relaxed">
+    <strong class="font-bold">ご注意（法的助言ではありません）：</strong>
+    本記事は個人情報保護委員会・国税庁の公開ガイドライン等をもとに整理した一般的な実務・技術案内です。個別の提出可否・法令解釈については、必ず各提出先の案内および下記の一次出典をご確認ください。
+  </aside>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      結論：「番号確認が不要な提出」では裏面コピーを出さない
+    </h2>
+    <p>
+      マイナンバーカードは<strong>表面</strong>（氏名・住所・生年月日・顔写真）と<strong>裏面</strong>（12桁の個人番号）で取り扱いが異なります。
+      一般的な本人確認（番号確認が不要な手続）では表面のみを使用し、個人番号が記載された裏面はコピー・提出しないのが原則です。
+    </p>
+    <p>
+      やむを得ずマイナンバー記載の住民票や各種書類を提出する場合は、提出先の指示に従って<strong>不要な番号・記号部分を復元不可能な方法でマスキング（黒塗り）</strong>します。
+    </p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      ケース別：マイナンバー書類の提出・黒塗り早見表
+    </h2>
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full text-xs text-left border-collapse min-w-[540px]">
+        <thead class="bg-slate-50 text-slate-900">
+          <tr>
+            <th class="p-3 border-b border-slate-200 font-bold">提出ケース</th>
+            <th class="p-3 border-b border-slate-200 font-bold">マイナンバー裏面</th>
+            <th class="p-3 border-b border-slate-200 font-bold">マスキングの目安</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 text-slate-700">
+          <tr>
+            <td class="p-3 font-bold text-slate-900">民間サービスの一般本人確認</td>
+            <td class="p-3 font-bold text-rose-700">原則コピー・提出不要</td>
+            <td class="p-3">表面のみ使用（臓器提供欄等は提出先指示に従う）</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">確定申告（書面）・勤務先の税/社会保障手続</td>
+            <td class="p-3 font-bold text-emerald-800">指定により必要</td>
+            <td class="p-3">番号確認用のため個人番号は黒塗りしない（e-Taxカード方式は写し省略可）</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">住民票・資格確認書等の併用提出</td>
+            <td class="p-3">提出先要件による</td>
+            <td class="p-3">不要な個人番号・保険者番号・記号番号等を復元不能に黒塗り</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      画像・PDFで絶対に避けたい加工ミス 3 つ
+    </h2>
+    <ul class="space-y-2 list-disc pl-5">
+      <li><strong class="text-slate-900">半透明マーカーでなぞる：</strong>スマホ標準のマーカーは透過していることが多く、明るさ調整で下の数字が透けて見えます。</li>
+      <li><strong class="text-slate-900">図形を重ねて元データを残す：</strong>WordやPDFに黒枠を重ねただけだと、レイヤー解除やコピペで復元されます。必ず1枚の画像に統合（画素破壊）してください。</li>
+      <li><strong class="text-slate-900">無料クラウド加工サイトへ生画像を送信：</strong>加工目的で身分証の無加工写真を外部サーバーへアップロードするのは本末転倒です。</li>
+    </ul>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      外部送信ゼロで安全に加工する 2 ステップ
+    </h2>
+    <ol class="space-y-2.5 list-decimal pl-5">
+      <li>
+        <strong class="text-slate-900">不要箇所をピクセル破壊で黒塗り：</strong>
+        <a href="/local-mosaic/" class="text-emerald-800 font-bold underline">画像モザイク・不可逆黒塗りツール</a> を使い、黒塗りモードで番号・記号部分を塗り潰します。1枚の画像にフラット化されるため後から剥がせません。
+      </li>
+      <li>
+        <strong class="text-slate-900">提出目的の透かしを斜め全面に焼き込む：</strong>
+        <a href="/id-watermark/" class="text-emerald-800 font-bold underline">身分証 透かし焼き込みツール</a> で「〇〇提出用 転載・悪用禁止 日付」と全面に印字しておくと、万一提出先で流出した場合の不正転用を抑止できます。
+      </li>
+    </ol>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      事業者側で「コピー回収・保管」そのものを減らす選択肢
+    </h2>
+    <p>
+      企業や個人事業主が従業員・外注先のマイナンバーを紙コピーやメール添付で集めると、紛失・漏洩リスクと管理工数が膨らみます。クラウド労務サービスを活用し、回収・保管を暗号化基盤へ寄せる方法も一般的です。
+    </p>
+    <ul class="space-y-1.5 list-disc pl-5 text-xs sm:text-sm">
+      <li>
+        <a href="https://smarthr.jp/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">SmartHR ↗</a>：雇用契約・入社手続き・マイナンバー収集をオンライン化
+      </li>
+      <li>
+        <a href="https://www.freee.co.jp/hr/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">freee人事労務 ↗</a>：労務手続きと会計・給与データの一元管理
+      </li>
+      <li>
+        <a href="https://biz.moneyforward.com/payroll/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">マネーフォワード クラウド給与 ↗</a>：給与・年末調整・マイナンバー管理を連携
+      </li>
+    </ul>
+    <p class="text-xs text-slate-600">
+      ※ 導入要件・セキュリティ仕様・料金は各公式サイトの最新情報をご確認ください。
+    </p>
+  </section>
+
+  <section class="p-4 rounded-xl bg-white border border-slate-200 space-y-2">
+    <h2 class="text-sm sm:text-base font-bold text-slate-900">一次出典・官公庁公式ガイドライン</h2>
+    <ul class="space-y-1.5 list-disc pl-5 text-xs">
+      <li>
+        <a href="https://www.ppc.go.jp/legal/policy/" target="_blank" rel="noopener noreferrer" class="text-emerald-800 underline font-semibold">
+          個人情報保護委員会：特定個人情報の適正な取扱いに関するガイドライン ↗
+        </a>
+      </li>
+      <li>
+        <a href="https://www.ppc.go.jp/legal/policy/document/" target="_blank" rel="noopener noreferrer" class="text-emerald-800 underline font-semibold">
+          個人情報保護委員会：ガイドライン資料集 ↗
+        </a>
+      </li>
+      <li>
+        <a href="https://www.nta.go.jp/" target="_blank" rel="noopener noreferrer" class="text-emerald-800 underline font-semibold">
+          国税庁ホームページ（確定申告・マイナンバー関連案内） ↗
+        </a>
+      </li>
+    </ul>
+  </section>
+</GuideLayout>

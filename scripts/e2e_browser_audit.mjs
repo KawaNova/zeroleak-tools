@@ -192,11 +192,11 @@ server.listen(HTTP_PORT, async () => {
     }
 
     console.log('\n========================================');
-    console.log('Real-Browser Chrome CDP Interactive E2E Audit (12 Scenarios)');
+    console.log('Real-Browser Chrome CDP Interactive E2E Audit (13 Scenarios)');
     console.log('========================================');
 
-    // 1. Top page quick filter
-    await runScenario('Top Quick Filter Search', '/', false, async () => {
+    // 1. Top page quick filter (now zero-external site-wide!)
+    await runScenario('Top Quick Filter Search', '/', true, async () => {
       await evalJs(ws, `document.querySelector('[data-quick-filter="給与明細"]')?.click()`);
       await waitFor(ws, `document.getElementById('tool-search-count')?.textContent === '1件'`, 5000, 'quick filter count');
       const visible = await evalJs(
@@ -394,7 +394,17 @@ server.listen(HTTP_PORT, async () => {
       );
     });
 
-    console.log('\n🎉 ALL 12 INTERACTIVE CHROME CDP E2E SCENARIOS PASSED (0 EXTERNAL REQUESTS ON TOOLS, 0 EXCEPTIONS, 0 DIALOGS)!');
+    // 13. /guides/pdf-redaction-copy-paste-leak/ RedactionDemo interactive test
+    await runScenario('Guide RedactionDemo Interactive Test', '/guides/pdf-redaction-copy-paste-leak/', true, async () => {
+      const canvasW = await evalJs(ws, `document.getElementById('secureRedactionCanvas')?.width || 0`);
+      if (canvasW <= 0) throw new Error('secureRedactionCanvas missing or empty');
+      await evalJs(ws, `document.getElementById('copyFakeRedactionBtn')?.click()`);
+      await waitFor(ws, `!document.getElementById('fakeCopyResult')?.classList.contains('hidden')`, 5000, 'fakeCopyResult visible');
+      await evalJs(ws, `document.getElementById('copySecureRedactionBtn')?.click()`);
+      await waitFor(ws, `!document.getElementById('secureCopyResult')?.classList.contains('hidden')`, 5000, 'secureCopyResult visible');
+    });
+
+    console.log('\n🎉 ALL 13 INTERACTIVE CHROME CDP E2E SCENARIOS PASSED (0 EXTERNAL REQUESTS SITE-WIDE, 0 EXCEPTIONS, 0 DIALOGS)!');
   } catch (err) {
     console.error('\n❌ E2E Browser Audit FAILED:', err);
     process.exitCode = 1;

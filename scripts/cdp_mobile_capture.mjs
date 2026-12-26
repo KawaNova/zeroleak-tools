@@ -15,7 +15,7 @@ if (!fs.existsSync(outDir)) {
 }
 
 const HTTP_PORT = 8200;
-const CDP_PORT = 9222;
+const CDP_PORT = Number(process.env.CDP_PORT || 9224);
 
 const toolRoutes = new Set([
   '/id-watermark/',
@@ -47,6 +47,10 @@ const routes = [
   '/pdf-unlock/',
   '/legal/',
   '/about/',
+  '/guides/',
+  '/guides/pdf-redaction-copy-paste-leak/',
+  '/guides/kakutei-shinkoku-pdf-password-unlock/',
+  '/guides/mynumber-copy-masking-submit/',
 ];
 
 const server = http.createServer((req, res) => {
@@ -124,7 +128,7 @@ server.listen(HTTP_PORT, async () => {
 
   try {
     if (!connected) {
-      throw new Error('Failed to connect to Chrome remote debugging port 9222');
+      throw new Error(`Failed to connect to Chrome remote debugging port ${CDP_PORT}`);
     }
     console.log('Connected to Chrome version:', versionData['Browser']);
 
@@ -230,8 +234,8 @@ server.listen(HTTP_PORT, async () => {
         if (currentExceptions.length > 0) {
           failures.push(`[${dev.name}] ${route}: runtime exception: ${currentExceptions.join(' | ')}`);
         }
-        if (isTool && extRequests.length > 0) {
-          failures.push(`[${dev.name}] ${route}: external requests detected on tool page (${extRequests.length}): ${extRequests.join(', ')}`);
+        if (extRequests.length > 0) {
+          failures.push(`[${dev.name}] ${route}: external requests detected (${extRequests.length}): ${extRequests.join(', ')}`);
         }
         if (dev.name === 'iphone_se') {
           if (metrics.h1FontSize < 20) {

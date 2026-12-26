@@ -654,7 +654,11 @@ async function testBuiltHtmlAndCspAudit() {
     { path: 'id-watermark/index.html', mustInclude: ['身分証', '透かし', 'ブラウザ', 'サーバー送信なし', 'FAQPage', 'あわせて使われるツール'] },
     { path: 'office-metadata-wiper/index.html', mustInclude: ['Office文書', '作成者', '一括', 'ブラウザ', 'サーバー送信なし', 'FAQPage', 'あわせて使われるツール'] },
     { path: 'legal/index.html', mustInclude: ['免責事項', 'プライバシーポリシー', '/about/'] },
-    { path: 'about/index.html', mustInclude: ['運営者情報', 'お問い合わせ', 'forms.gle', 'Google AdSense'] },
+    { path: 'about/index.html', mustInclude: ['運営者情報', 'お問い合わせ', 'forms.gle', 'アフィリエイト'] },
+    { path: 'guides/index.html', mustInclude: ['情報漏洩対策 解説ガイド一覧', '/guides/pdf-redaction-copy-paste-leak/', '/guides/kakutei-shinkoku-pdf-password-unlock/', '/guides/mynumber-copy-masking-submit/'] },
+    { path: 'guides/pdf-redaction-copy-paste-leak/index.html', mustInclude: ['secureRedactionCanvas', 'copyFakeRedactionBtn', '/pdf-redaction/', 'FAQPage'] },
+    { path: 'guides/kakutei-shinkoku-pdf-password-unlock/index.html', mustInclude: ['e-Tax', '/pdf-unlock/', 'nta.go.jp', 'FAQPage'] },
+    { path: 'guides/mynumber-copy-masking-submit/index.html', mustInclude: ['ppc.go.jp', 'nta.go.jp', '法的助言ではありません', '/local-mosaic/', '/id-watermark/', 'FAQPage'] },
   ];
 
   for (const r of routes) {
@@ -877,14 +881,15 @@ async function testOfflineAndTopSearchSuite() {
 
 async function testAdsenseReadinessSuite() {
   console.log('\n========================================');
-  console.log('15. AdSense Readiness Audit (404 / Operator & Contact / Policy Consistency)');
+  console.log('15. Trust, Zero-Ads & Policy Consistency Audit (404 / ads.txt removed / Operator & Contact / llms.txt)');
   console.log('========================================');
 
   const dist = path.join(root, 'dist');
   const read = (rel) => fs.readFileSync(path.join(dist, rel), 'utf-8');
 
-  // 1. 404: 実在しないURLにトップページを 200 で返さない（Cloudflare Pages は dist/404.html を 404 で返す）
+  // 1. 404 + ads.txt 撤去確認
   if (!fs.existsSync(path.join(dist, '404.html'))) throw new Error('Missing dist/404.html (unknown URLs would fall back to the home page with 200)');
+  if (fs.existsSync(path.join(dist, 'ads.txt'))) throw new Error('dist/ads.txt must be removed after AdSense withdrawal');
   const notFound = read('404.html');
   if (!notFound.includes('<meta name="robots" content="noindex"')) throw new Error('dist/404.html must be noindex');
   if (notFound.includes('rel="canonical"')) throw new Error('dist/404.html must not declare a canonical URL');
@@ -894,9 +899,9 @@ async function testAdsenseReadinessSuite() {
   if (read('sw.js').includes('"/404.html"')) throw new Error('404 page must not be precached by the Service Worker');
   const redirects = fs.existsSync(path.join(dist, '_redirects')) ? read('_redirects') : '';
   if (!/^\/favicon\.ico\s+\/favicon\.svg\s+301$/m.test(redirects)) throw new Error('/favicon.ico must redirect to /favicon.svg');
-  console.log('  ✔ [Test 15.1] 404 page (noindex, no canonical, not in sitemap/precache) + favicon.ico redirect: PASSED');
+  console.log('  ✔ [Test 15.1] 404 page (noindex, no canonical, not in sitemap/precache) + ads.txt removed + favicon.ico redirect: PASSED');
 
-  // 2. 運営者情報・問い合わせ: about が実在し、サイトマップと全ページのフッターから辿れる
+  // 2. 運営者情報・問い合わせ & 解説ガイド: 全ページ（guides配下含む）のフッター・ナビから辿れる
   const about = read('about/index.html');
   const formUrl = (fs.readFileSync(path.join(root, 'src', 'data', 'site.ts'), 'utf-8').match(/CONTACT_FORM_URL = '([^']+)'/) || [])[1];
   if (!formUrl || !/^https:\/\/(forms\.gle|docs\.google\.com\/forms)\//.test(formUrl)) throw new Error('CONTACT_FORM_URL must be a Google Forms URL');
@@ -904,25 +909,25 @@ async function testAdsenseReadinessSuite() {
     if (!about.includes(kw)) throw new Error(`about page is missing "${kw}"`);
   }
   if (!sitemap.includes('https://zeroleaktools.com/about/')) throw new Error('about page is not listed in sitemap.xml');
-  const pages = fs.readdirSync(dist, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && fs.existsSync(path.join(dist, e.name, 'index.html')))
-    .map((e) => `${e.name}/index.html`)
-    .concat(['index.html', '404.html']);
+  if (!sitemap.includes('https://zeroleaktools.com/guides/')) throw new Error('guides hub is not listed in sitemap.xml');
+  const pages = walkSourceFiles(dist, ['.html']).map((full) => path.relative(dist, full).replace(/\\/g, '/'));
   for (const rel of pages) {
-    if (!read(rel).includes('href="/about/"')) throw new Error(`Footer link to /about/ missing in dist/${rel}`);
+    const html = read(rel);
+    if (!html.includes('href="/about/"')) throw new Error(`Footer link to /about/ missing in dist/${rel}`);
+    if (!html.includes('href="/guides/"')) throw new Error(`Link to /guides/ missing in dist/${rel}`);
   }
   if (!read('legal/index.html').includes(formUrl)) throw new Error('legal page must link to the contact form');
-  console.log(`  ✔ [Test 15.2] Operator & contact page linked from all ${pages.length} pages + sitemap: PASSED`);
+  console.log(`  ✔ [Test 15.2] Operator & guides linked from all ${pages.length} pages + sitemap: PASSED`);
 
-  // 3. 広告を載せる以上、「Cookie なし」「外部通信ゼロ」など広告と矛盾する断言をしない
+  // 3. AdSense撤去後の llms.txt 整合確認（全ページ第三者広告スクリプト・トラッカーゼロ）
   const llms = read('llms.txt');
-  if (/no cookies, no tracking/i.test(llms) || !/AdSense[^\n]*cookies/i.test(llms)) {
-    throw new Error('llms.txt must not claim a cookie-free site and must disclose that AdSense may use cookies');
+  if (/AdSense/i.test(llms) || !/zero third-party ad scripts/i.test(llms)) {
+    throw new Error('llms.txt must remove AdSense references and state zero third-party ad scripts site-wide');
   }
   for (const rel of ['index.html', 'legal/index.html', 'about/index.html']) {
     if (read(rel).includes('ZeroLeak 開発チーム')) throw new Error(`Placeholder operator name left in dist/${rel}`);
   }
-  console.log('  ✔ [Test 15.3] No cookie/operator claims that contradict ad serving: PASSED');
+  console.log('  ✔ [Test 15.3] llms.txt & operator claims match site-wide zero-ad architecture: PASSED');
 }
 
 function walkSourceFiles(dir, exts) {
@@ -945,14 +950,12 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
     'pdf-unlock', 'csv-masking', 'exif-remover', 'local-mosaic', 'ai-prompt-sanitizer',
     'log-masking', 'pdf-redaction', 'contract-diff', 'id-watermark', 'office-metadata-wiper',
   ];
-  const nonToolRoutes = [
-    'index.html',
-    'privacy/index.html',
-    'pdf/index.html',
-    'dev/index.html',
-    'legal/index.html',
-    'about/index.html',
+  const guideSlugs = [
+    'pdf-redaction-copy-paste-leak',
+    'kakutei-shinkoku-pdf-password-unlock',
+    'mynumber-copy-masking-submit',
   ];
+  const allHtmlPages = walkSourceFiles(dist, ['.html']).map((full) => path.relative(dist, full).replace(/\\/g, '/'));
 
   const bannedAdStrings = [
     'adsbygoogle.js',
@@ -961,8 +964,8 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
     'adtrafficquality.google',
   ];
 
-  // 1. 全10ツール実行ページ + /404/ に広告スクリプト・第三者ドメインが1文字も無いこと + 厳格CSP
-  for (const rel of [...toolSlugs.map((slug) => `${slug}/index.html`), '404.html']) {
+  // 1 & 2. 全ビルド済みページで広告スクリプト・第三者広告ドメイン 0件 + 厳格 self-only CSP (frame-src 'none')
+  for (const rel of allHtmlPages) {
     const html = fs.readFileSync(path.join(dist, rel), 'utf-8');
     for (const banned of bannedAdStrings) {
       if (html.includes(banned)) {
@@ -973,19 +976,15 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
       throw new Error(`Strict CSP (frame-src 'none') missing in dist/${rel}`);
     }
   }
-  console.log(`  ✔ [Test 16.1] All ${toolSlugs.length} tool pages + 404 load ZERO ad scripts & enforce strict self-only CSP: PASSED`);
+  console.log(`  ✔ [Test 16.1-16.2] ALL ${allHtmlPages.length} built pages load ZERO ad scripts & enforce strict self-only CSP: PASSED`);
 
-  // 2. 非ツールページに AdSense スクリプトが維持されていること
-  for (const rel of nonToolRoutes) {
-    const html = fs.readFileSync(path.join(dist, rel), 'utf-8');
-    if (!html.includes('adsbygoogle.js')) {
-      throw new Error(`AdSense script missing in non-tool page dist/${rel}`);
+  // 3. dist/_headers に広告ドメインゼロ・キャッシュヘッダ・Permissions-Policy・全10ツールのCSPデタッチ指定が存在すること
+  const headersContent = fs.readFileSync(path.join(dist, '_headers'), 'utf-8');
+  for (const banned of bannedAdStrings) {
+    if (headersContent.includes(banned)) {
+      throw new Error(`dist/_headers still contains banned ad domain "${banned}"`);
     }
   }
-  console.log(`  ✔ [Test 16.2] Non-tool pages (${nonToolRoutes.length} routes) retain AdSense script: PASSED`);
-
-  // 3. dist/_headers にキャッシュヘッダ・Permissions-Policy・全10ツールのCSPデタッチ指定が存在すること
-  const headersContent = fs.readFileSync(path.join(dist, '_headers'), 'utf-8');
   if (!headersContent.includes('Permissions-Policy: camera=(), microphone=(), geolocation=()')) {
     throw new Error('dist/_headers missing strict Permissions-Policy');
   }
@@ -1046,10 +1045,16 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
   if (!homeHtml.includes('"@type":"CollectionPage"') || !homeHtml.includes('"@type":"ItemList"') || homeHtml.includes('"@type":"WebApplication"')) {
     throw new Error('dist/index.html JSON-LD should declare CollectionPage + ItemList and exclude WebApplication');
   }
-  for (const rel of ['privacy/index.html', 'pdf/index.html', 'dev/index.html', 'legal/index.html', 'about/index.html']) {
+  for (const rel of ['privacy/index.html', 'pdf/index.html', 'dev/index.html', 'legal/index.html', 'about/index.html', 'guides/index.html']) {
     const html = fs.readFileSync(path.join(dist, rel), 'utf-8');
     if (html.includes('"@type":"WebApplication"')) {
       throw new Error(`Non-tool page dist/${rel} should not emit WebApplication JSON-LD`);
+    }
+  }
+  for (const gSlug of guideSlugs) {
+    const gHtml = fs.readFileSync(path.join(dist, 'guides', gSlug, 'index.html'), 'utf-8');
+    if (!gHtml.includes('"@type":"Article"') || !gHtml.includes('"@type":"BreadcrumbList"') || gHtml.includes('"@type":"WebApplication"')) {
+      throw new Error(`Guide page dist/guides/${gSlug}/index.html JSON-LD should emit Article + BreadcrumbList and exclude WebApplication`);
     }
   }
   const notFoundHtml = fs.readFileSync(path.join(dist, '404.html'), 'utf-8');

@@ -38,7 +38,7 @@
       <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1.5">
         <p class="font-bold text-sm text-emerald-950">【判定サマリー】業務利用におけるファイル外部漏洩リスク：0%（技術的に送信処理なし）</p>
         <p class="text-slate-800">
-          本ツールは外部サーバーへのデータ送信処理を持たず、ブラウザ内のメモリ上（RAM）のみで完結して動作します。ツール実行ページでは広告スクリプトも読み込まないため、外部サーバーへの機密漏洩・アクセスログ蓄積は技術的に発生しません。
+          本ツールは外部サーバーへのデータ送信処理を持たず、ブラウザ内のメモリ上（RAM）のみで完結して動作します。全ページで第三者広告スクリプト・外部トラッカーを読み込まないため、外部サーバーへの機密漏洩・アクセスログ蓄積は技術的に発生しません。
         </p>
       </div>
 
@@ -100,7 +100,7 @@
           <span>2. データの取り扱い ＆ 通信制御 (Zero-Network Policy)</span>
         </h3>
         <ul class="list-disc list-inside space-y-1.5 text-slate-700 pl-1 text-xs">
-          <li><strong>外部送信0バイト保証:</strong> ユーザーがドロップ・入力したファイルやテキストは端末内メモリだけで処理します。ツール実行ページでは広告スクリプトも読み込まないため、他ドメインへの通信は完全に0件です（広告配信はトップページおよび一覧ページ等のみに掲載）。</li>
+          <li><strong>外部送信0バイト保証:</strong> ユーザーがドロップ・入力したファイルやテキストは端末内メモリだけで処理します。全ページで広告スクリプト・外部トラッカーを読み込まないため、他ドメインへの通信は完全に0件です。</li>
           <li><strong>CSP（Content Security Policy）による技術遮断:</strong> ツール実行ページでは <code>connect-src 'self' blob: data:; frame-src 'none';</code> を設定し、第三者サーバーへの通信・埋込をブラウザ機能として遮断しています。</li>
           <li><strong>揮発性メモリ処理:</strong> データはブラウザのタブを閉じた時点で端末のRAMから完全に破棄されます。</li>
           <li><strong>オフライン検証可能:</strong> 一度ページを開いた後は、ネットワーク接続を切断した状態（機内モード）でも全ツールがそのまま動作します。Service Worker が端末に保存するのは当サイト自身の静的ファイル（HTML・JS・画像）のみで、処理対象のファイルや入力内容は保存しません。</li>
@@ -210,7 +210,7 @@
         badgeEl.textContent = '✔ 外部通信 0件';
         badgeEl.className = 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-[11px]';
       } else {
-        badgeEl.textContent = `ℹ 広告通信等 ${extCount}件（一覧ページ）`;
+        badgeEl.textContent = `ℹ 外部通信 ${extCount}件`;
         badgeEl.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-300 font-bold text-[11px]';
       }
     }
