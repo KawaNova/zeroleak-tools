@@ -655,10 +655,12 @@ async function testBuiltHtmlAndCspAudit() {
     { path: 'office-metadata-wiper/index.html', mustInclude: ['Office文書', '作成者', '一括', 'ブラウザ', 'サーバー送信なし', 'FAQPage', 'あわせて使われるツール'] },
     { path: 'legal/index.html', mustInclude: ['免責事項', 'プライバシーポリシー', '/about/'] },
     { path: 'about/index.html', mustInclude: ['運営者情報', 'お問い合わせ', 'forms.gle', 'アフィリエイト'] },
-    { path: 'guides/index.html', mustInclude: ['情報漏洩対策 解説ガイド一覧', '/guides/pdf-redaction-copy-paste-leak/', '/guides/kakutei-shinkoku-pdf-password-unlock/', '/guides/mynumber-copy-masking-submit/'] },
+    { path: 'guides/index.html', mustInclude: ['情報漏洩対策 解説ガイド一覧', '/guides/pdf-redaction-copy-paste-leak/', '/guides/kakutei-shinkoku-pdf-password-unlock/', '/guides/mynumber-copy-masking-submit/', '/guides/har-file-privacy-masking-share/', '/guides/screenshot-mosaic-irreversible-guide/'] },
     { path: 'guides/pdf-redaction-copy-paste-leak/index.html', mustInclude: ['secureRedactionCanvas', 'copyFakeRedactionBtn', '/pdf-redaction/', 'FAQPage'] },
     { path: 'guides/kakutei-shinkoku-pdf-password-unlock/index.html', mustInclude: ['e-Tax', '/pdf-unlock/', 'nta.go.jp', 'FAQPage'] },
     { path: 'guides/mynumber-copy-masking-submit/index.html', mustInclude: ['ppc.go.jp', 'nta.go.jp', '法的助言ではありません', '/local-mosaic/', '/id-watermark/', 'FAQPage'] },
+    { path: 'guides/har-file-privacy-masking-share/index.html', mustInclude: ['HAR', 'Cookie', '/log-masking/', 'FAQPage'] },
+    { path: 'guides/screenshot-mosaic-irreversible-guide/index.html', mustInclude: ['secureRedactionCanvas', '/local-mosaic/', '/exif-remover/', 'FAQPage'] },
   ];
 
   for (const r of routes) {
@@ -954,6 +956,8 @@ async function testStrictZeroNetworkAndDesignSystemAudit() {
     'pdf-redaction-copy-paste-leak',
     'kakutei-shinkoku-pdf-password-unlock',
     'mynumber-copy-masking-submit',
+    'har-file-privacy-masking-share',
+    'screenshot-mosaic-irreversible-guide',
   ];
   const allHtmlPages = walkSourceFiles(dist, ['.html']).map((full) => path.relative(dist, full).replace(/\\/g, '/'));
 

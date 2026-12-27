@@ -51,6 +51,8 @@ const routes = [
   '/guides/pdf-redaction-copy-paste-leak/',
   '/guides/kakutei-shinkoku-pdf-password-unlock/',
   '/guides/mynumber-copy-masking-submit/',
+  '/guides/har-file-privacy-masking-share/',
+  '/guides/screenshot-mosaic-irreversible-guide/',
 ];
 
 const server = http.createServer((req, res) => {

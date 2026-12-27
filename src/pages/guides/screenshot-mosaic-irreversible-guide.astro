@@ -1,0 +1,160 @@
+---
+import GuideLayout from '../../components/GuideLayout.astro';
+import RedactionDemo from '../../components/RedactionDemo.astro';
+
+const faqs = [
+  {
+    question: 'スクリーンショットにモザイクやぼかしを掛ければ文字は読めなくなりますか？',
+    answer:
+      'いいえ。ブロックサイズが小さいモザイクや弱いガウスぼかしは、元画像が等幅フォントや定型フォーマット（ID・電話番号・APIキー等）の場合に文字パターンを突き合わせて推測・復元されるリスクがあります。確実に隠したい文字は完全黒塗り（#000000）で画素を塗り潰すのが安全です。',
+  },
+  {
+    question: 'iPhoneやAndroid標準のマーカー（蛍光ペン）で塗った黒塗りが透けるのはなぜですか？',
+    answer:
+      '標準編集のマーカーペンは半透明設定になっていることが多く、1〜2回なぞっただけでは背後の文字の色情報がわずかに残ります。画像の露出・輝度・コントラストを上げると文字が浮かび上がって判読されることがあるため、不透明度100%の完全黒塗りで上書きする必要があります。',
+  },
+  {
+    question: 'スマホで撮った写真をSNSやフリマへ出すときは黒塗りだけで足りますか？',
+    answer:
+      '黒塗りとは別に、写真ファイル内部のEXIF・GPS情報（撮影場所の緯度経度・機種名・撮影日時）が残っていると自宅特定につながる恐れがあります。公開前にEXIF削除ツールで位置情報を落としておくと安心です。',
+  },
+];
+---
+
+<GuideLayout
+  slug="screenshot-mosaic-irreversible-guide"
+  title="スクショのモザイクが復元されない方法｜ぼかし・黒塗りの注意点と安全な加工手順"
+  description="スクリーンショットに掛けた弱いモザイク・ぼかし・半透明ペンが復元・透視される原因を整理。3秒体験デモと完全黒塗り＋画素破壊による安全な加工手順を解説します。"
+  canonicalPath="/guides/screenshot-mosaic-irreversible-guide/"
+  h1="スクショのモザイクが復元されない安全な加工方法"
+  shortTitle="スクショ復元不能モザイク"
+  category="画像・モザイク"
+  lead="管理画面のスクリーンショットや提出画像を隠すとき、弱いモザイク・ぼかし・半透明ペンでは元の文字が推測・透視される恐れがあります。復元されない安全な隠し方と手順をまとめます。"
+  publishedAt="2026-12-27"
+  relatedToolSlugs={['local-mosaic', 'exif-remover']}
+  faqs={faqs}
+>
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      結論：読まれたくない文字は「完全黒塗り＋画素破壊」で隠す
+    </h2>
+    <p>
+      氏名・口座番号・メールアドレス・APIキー・社内URLなど、<strong>絶対に復元されたくない文字情報</strong>を隠す場合は、モザイクやぼかしではなく
+      <strong>完全な単色黒塗り（<code>#000000</code>）でピクセルそのものを上書きし、1枚の画像にフラット化</strong>するのが最も確実です。
+    </p>
+    <p>
+      元の画像を外部サーバーへ送らずに加工したい場合は、<a href="/local-mosaic/" class="text-emerald-800 font-bold underline">画像モザイク・不可逆黒塗りツール（ブラウザ完結）</a> をそのまま使えます。
+    </p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      モザイク・黒塗りが復元・透視される 3 つの原因
+    </h2>
+    <ul class="space-y-2.5 list-disc pl-5">
+      <li>
+        <strong class="text-slate-900">弱いモザイク・ガウスぼかしによる文字推測：</strong>
+        元の文字幅やフォントの輪郭・平均色情報が残るため、研究用途や復元手法（例：Depix等の辞書照合アプローチ）で文字列が推測されるケースが知られています。
+      </li>
+      <li>
+        <strong class="text-slate-900">半透明マーカー・ペンの重ね塗り：</strong>
+        スマホ標準の写真編集やスクリーンショット編集で「マーカー」を使うと不透明度が100%未満になり、明るさやコントラスト調整で下の文字が浮かび上がります。
+      </li>
+      <li>
+        <strong class="text-slate-900">図形・注釈を重ねただけのファイル：</strong>
+        PPT・Word・PDFやレイヤー付き画像形式のまま共有すると、黒枠を移動・削除したりテキスト選択したりするだけで下の内容が露出します。
+      </li>
+    </ul>
+  </section>
+
+  <section class="space-y-2">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      3秒体験：図形重ねと画素破壊の違い
+    </h2>
+    <RedactionDemo />
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      加工方式別：復元されにくさの比較
+    </h2>
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full text-xs text-left border-collapse min-w-[520px]">
+        <thead class="bg-slate-50 text-slate-900">
+          <tr>
+            <th class="p-3 border-b border-slate-200 font-bold">加工方式</th>
+            <th class="p-3 border-b border-slate-200 font-bold">文字情報の残存</th>
+            <th class="p-3 border-b border-slate-200 font-bold">推奨度・用途</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 text-slate-700">
+          <tr>
+            <td class="p-3 font-bold text-slate-900">完全黒塗り（#000000）＋画素破壊</td>
+            <td class="p-3 font-bold text-emerald-800">なし（完全上書き）</td>
+            <td class="p-3 font-bold text-emerald-800">◎ 機密・個人情報・ID全般</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">粗めモザイク＋画素破壊</td>
+            <td class="p-3">平均色のみ残存</td>
+            <td class="p-3">○ 風景・顔・外観の目隠し</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">弱いぼかし・細かいモザイク</td>
+            <td class="p-3 font-bold text-rose-700">あり（推測リスク）</td>
+            <td class="p-3">△ 機密文字列には非推奨</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">半透明マーカー重ね塗り</td>
+            <td class="p-3 font-bold text-rose-700">あり（輝度調整で透過）</td>
+            <td class="p-3">× 使用不可</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">図形・注釈レイヤー重ね</td>
+            <td class="p-3 font-bold text-rose-700">あり（剥離・コピペ可）</td>
+            <td class="p-3">× 使用不可</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      外部送信ゼロで安全に加工する手順
+    </h2>
+    <ol class="space-y-2.5 list-decimal pl-5">
+      <li>
+        <strong class="text-slate-900">スクショをそのまま貼り付け：</strong>
+        <a href="/local-mosaic/" class="text-emerald-800 font-bold underline">画像モザイク・不可逆黒塗りツール</a> を開き、画像をドロップするか <code>Ctrl+V</code> でクリップボードから直接貼り付けます。
+      </li>
+      <li>
+        <strong class="text-slate-900">機密文字は「黒塗り」モードで塗り潰す：</strong>
+        名前・ID・APIキー等の領域をドラッグ指定し、完全黒塗りで画素を破壊した1枚の画像として保存します（複数枚の同じ位置への一括適用も可能）。
+      </li>
+      <li>
+        <strong class="text-slate-900">スマホ写真なら位置情報（EXIF）も削除：</strong>
+        撮影した写真をSNSやフリマへ載せる場合は、<a href="/exif-remover/" class="text-emerald-800 font-bold underline">写真 位置情報（EXIF）一括削除ツール</a> でGPS座標もあわせて除去しておくと安心です。
+      </li>
+    </ol>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      業務スクショ・端末保護で合わせて見直したい対策
+    </h2>
+    <p>
+      画像を加工して共有する機会が多い場合は、端末自体のマルウェア対策や、パスワード・認証情報を画面に表示せず管理する運用も役立ちます。
+    </p>
+    <ul class="space-y-1.5 list-disc pl-5 text-xs sm:text-sm">
+      <li>
+        <a href="https://eset-info.canon-its.jp/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">ESETセキュリティソフトウェア ↗</a>：軽量なPC・スマホ向け総合セキュリティ対策
+      </li>
+      <li>
+        <a href="https://1password.com/jp" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">1Password ↗</a>：ID・パスワード・回復コードを画面にメモせず安全に保管
+      </li>
+    </ul>
+    <p class="text-xs text-slate-600">
+      ※ 料金・対応OS・ライセンス形態は各公式サイトの最新情報をご確認ください。
+    </p>
+  </section>
+</GuideLayout>

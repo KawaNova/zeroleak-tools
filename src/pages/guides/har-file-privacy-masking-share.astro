@@ -1,0 +1,146 @@
+---
+import GuideLayout from '../../components/GuideLayout.astro';
+
+const faqs = [
+  {
+    question: 'HARファイルにはどんな個人情報や機密情報が含まれますか？',
+    answer:
+      'ブラウザの開発者ツール（Networkタブ）で書き出したHARには、リクエスト/レスポンスのCookie、Authorization: Bearerトークン、CSRFトークン、APIキー、ログインフォームに入力したパスワードやメールアドレス、画面に表示された顧客データなどが平文で記録されることがあります。',
+  },
+  {
+    question: 'HARファイルをテキストエディタで手動置換しても安全ですか？',
+    answer:
+      'CookieやBearerトークン、メール、内部IPなどが複数箇所に散在するため、手動検索では見落としやJSON構文の破損（ダブルクォートの消し忘れ等）が起きやすくなります。構造を解析して自動置換するツールを使い、最後にエディタで社内ドメイン等を検索確認する二段構えが確実です。',
+  },
+  {
+    question: 'オンラインのJSON整形サイトやHARマスクサイトにアップロードしてもいいですか？',
+    answer:
+      '避けるべきです。そもそもセッショントークンや顧客情報を含む生HARファイルを第三者サーバーへ送信した時点で、セッション乗っ取りや情報漏洩リスクが生じます。ブラウザ内完結・外部送信なし（0バイト）のツールを使用してください。',
+  },
+];
+---
+
+<GuideLayout
+  slug="har-file-privacy-masking-share"
+  title="HARファイルの個人情報を削除して安全に共有する方法｜Cookie・トークン漏洩対策"
+  description="障害調査で書き出したHARファイルからCookie・Bearerトークン・APIキー・顧客メールを外部送信なしで削除し、JSON構造を保ったまま安全に共有する手順を解説します。"
+  canonicalPath="/guides/har-file-privacy-masking-share/"
+  h1="HARファイルの個人情報削除と安全な共有手順"
+  shortTitle="HARファイル個人情報削除"
+  category="開発・ログ保護"
+  lead="SaaSの障害調査やベンダーへの問い合わせで求められるHARファイルには、ログイン中セッションのCookieや個人情報がそのまま入っています。構造を壊さず外部送信なしで無害化して共有する手順をまとめます。"
+  publishedAt="2026-12-27"
+  relatedToolSlugs={['log-masking', 'ai-prompt-sanitizer']}
+  faqs={faqs}
+>
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      結論：生HARはそのまま渡さず、構造維持マスクを通してから共有する
+    </h2>
+    <p>
+      HAR（HTTP Archive）ファイルは、ブラウザが行ったHTTP通信を丸ごとJSON形式で記録したものです。
+      そのままサポート窓口・外部ベンダー・生成AIへ渡すと、<strong>ログイン中アカウントの乗っ取り（セッションハイジャック）や顧客データの流出</strong>につながります。
+    </p>
+    <p>
+      共有前にブラウザ内完結の <a href="/log-masking/" class="text-emerald-800 font-bold underline">HAR・ログ・.env マスクツール</a> を通せば、ファイルを端末外へ送信せずにCookie・トークン・メール等の機密値だけを置換できます。
+    </p>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      HARファイルに記録される主な機密情報
+    </h2>
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full text-xs text-left border-collapse min-w-[520px]">
+        <thead class="bg-slate-50 text-slate-900">
+          <tr>
+            <th class="p-3 border-b border-slate-200 font-bold">項目</th>
+            <th class="p-3 border-b border-slate-200 font-bold">含まれやすい箇所</th>
+            <th class="p-3 border-b border-slate-200 font-bold">漏洩時のリスク</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 text-slate-700">
+          <tr>
+            <td class="p-3 font-bold text-slate-900">Cookie / Set-Cookie</td>
+            <td class="p-3"><code>request.cookies</code> / <code>headers</code></td>
+            <td class="p-3">ログインセッションの乗っ取り</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">Authorization: Bearer</td>
+            <td class="p-3"><code>request.headers</code></td>
+            <td class="p-3">APIへの不正アクセス・データ取得</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">APIキー・CSRFトークン</td>
+            <td class="p-3">ヘッダー・クエリ文字列</td>
+            <td class="p-3">課金悪用・外部サービス不正操作</td>
+          </tr>
+          <tr>
+            <td class="p-3 font-bold text-slate-900">個人情報・パスワード</td>
+            <td class="p-3"><code>postData</code> / <code>response.content</code></td>
+            <td class="p-3">氏名・メール・認証情報の流出</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      HARファイルの個人情報を削除して共有する 3 ステップ
+    </h2>
+    <ol class="space-y-2.5 list-decimal pl-5">
+      <li>
+        <strong class="text-slate-900">最小範囲だけ記録する：</strong>
+        可能であればブラウザのシークレットウィンドウを使い、障害が再現する直前にNetworkログをクリアしてから最小手順のみを記録してHARを書き出します（拡張機能の通信混入も防げます）。
+      </li>
+      <li>
+        <strong class="text-slate-900">ブラウザ内完結で一括マスクする：</strong>
+        <a href="/log-masking/" class="text-emerald-800 font-bold underline">HAR・ログ・.env マスクツール</a> にドロップし、Cookie・Bearer・APIキー・IP・メールアドレス等を自動置換して保存します。JSON構造を保つため、そのまま解析ツールで開けます。
+      </li>
+      <li>
+        <strong class="text-slate-900">共有前に最終テキスト検索を行う：</strong>
+        マスク済みHARをローカルエディタで開き、自社ドメイン・顧客名・テスト用パスワードなどが残っていないか <code>Ctrl+F</code> で確認します。生成AIへ相談する場合は <a href="/ai-prompt-sanitizer/" class="text-emerald-800 font-bold underline">AIプロンプト仮名化ツール</a> も併用できます。
+      </li>
+    </ol>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      よくある失敗パターン 2 つ
+    </h2>
+    <ul class="space-y-2 list-disc pl-5">
+      <li>
+        <strong class="text-slate-900">手動置換でJSONを壊してしまう：</strong>
+        長いトークン文字列の途中で改行や引用符を消すと、ベンダー側のHARビューアーで読み込めず再提出になりがちです。
+      </li>
+      <li>
+        <strong class="text-slate-900">外部のオンライン整形・マスクサイトへ貼る：</strong>
+        外部通信を伴うWebツールに生HARを貼り付けると、マスクする前に生データがサーバーへ送信されてしまいます。
+      </li>
+    </ul>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-bold text-slate-900 border-b border-slate-200 pb-1.5">
+      開発環境・調査共有で押さえておきたい周辺セキュリティ
+    </h2>
+    <p>
+      HARマスクのような「渡す前の無害化」とあわせて、そもそも認証情報やリモート調査時の通信経路を守る仕組みを整えておくと事故を減らせます。
+    </p>
+    <ul class="space-y-1.5 list-disc pl-5 text-xs sm:text-sm">
+      <li>
+        <a href="https://1password.com/jp" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">1Password ↗</a>：APIキー・シークレット・開発用アカウント情報の安全なチーム共有
+      </li>
+      <li>
+        <a href="https://bitwarden.com/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">Bitwarden ↗</a>：オープンソース基盤で個人・開発チームの認証情報を一元管理
+      </li>
+      <li>
+        <a href="https://nordvpn.com/ja/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-slate-900">NordVPN ↗</a>：外出先Wi-Fiやリモートワーク時の通信経路を暗号化
+      </li>
+    </ul>
+    <p class="text-xs text-slate-600">
+      ※ 料金・機能・法人プラン要件は各公式サイトの最新情報をご確認ください。
+    </p>
+  </section>
+</GuideLayout>
