@@ -4,8 +4,8 @@
 運用ルール: **追記禁止・上書き圧縮（最大80行以内）**
 
 ## Zero-Network Policy・CSP・法務免責
-- **ツール＆404の外部通信 0 件厳守**: 全ツールはブラウザ内 JS / WASM / Web Worker のみで処理し、外部 API・GTM・CDN に接続しない。**ツール実行ページ (`allowAds={false}`) と `noindex` ページ（`/404/`）は AdSense も読み込まず `frame-src 'none'`＋自ドメイン限定 CSP**（トップ・ハブ・法務/運営者ページのみ AdSense 許可）。
-- **Cloudflare Pages `_headers` の鉄則**: `/*` の CSP が子ルートへ継承・結合されるのを防ぐため、全ツールルート (`/<slug>/*`) に **`! Content-Security-Policy`** デタッチを必須前置し、`/sw.js` は `no-cache`、`/_astro/*` は `immutable` とする。
+- **全ページ完全ゼロ通信（AdSense 全撤去済）**: 全ツールはブラウザ内 JS / WASM / Web Worker のみで処理し、外部 API・GTM・CDN・第三者広告に接続しない。2026-12-27 に `adsbygoogle.js` と `public/ads.txt` をトップ・ハブ・`/guides/`・`/legal/`・`/about/` 含む全ページから撤去済みであり、全ルートを厳格な self-only CSP（`frame-src 'none'`）で統一運用する。
+- **Cloudflare Pages `_headers` の鉄則**: `/*` の CSP が子ルートへ継承・結合されるのを防ぐため、各ツールルート (`/<slug>/*`) に **`! Content-Security-Policy`** デタッチを必須前置し、`/sw.js` は `no-cache`、`/_astro/*` は `immutable` とする。
 - **検証バナーと免責**: `PerformanceResourceTiming` で外部リクエスト 0 件を確認する実測ピルと F12 Network 検証案内・`/legal/`・`/about/`（404 からの導線含む）を常設。
 - **誠実性（過剰表示の排除）**: 実装が伴わない機能名を名乗らない（例: VAD 分割＋手入力を「文字起こし」と謳った `/local-whisper/` は廃止し、`tools.ts`・フッター・sitemap・検証スクリプトまで網羅除去した）。
 

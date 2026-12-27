@@ -226,5 +226,20 @@
       "binary"
     ],
     "status": "candidate"
+  },
+  {
+    "id": "ep-20261227-221819",
+    "created_at": "2026-12-27T22:18:19+09:00",
+    "title": "AdSenseを全ページから撤去して「完全ゼロ通信」を貫く決断——体験デモ埋め込み型ガイド（/guides/）への収益ピボット",
+    "summary": "ZeroLeak Toolsのトップ・ハブ・法務ページに残していたAdSense(adsbygoogle.js/ads.txt)を全23ページから完全撤去し、厳格self-only CSP(frame-src 'none'・第三者通信0件)へ統一。並行してYahoo! SERP実査でレッドオーシャン比較を却下し、ブラウザ内墨消し体験デモ(RedactionDemo)やツール連携を埋め込んだ一次出典ベースの/guides/5記事を公開して事業ピボットした。",
+    "lesson": "サービスの核となる価値(外部通信0バイト)と収益手段(第三者広告タグ)が矛盾するなら、広告を捨てて設計的一貫性を取る方が信頼とSEO/専門導線の両立につながる。",
+    "tags": [
+      "note",
+      "zeroleak",
+      "adsense",
+      "csp",
+      "seo"
+    ],
+    "status": "candidate"
   }
 ]
