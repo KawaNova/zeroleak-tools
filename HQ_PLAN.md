@@ -1,6 +1,6 @@
 # HQ_PLAN
 
-> 配布日時: 2026-12-27 01:21 JST
+> 配布日時: 2026-12-27 23:13 JST
 > 正本: `00-hq/docs/HQ_PLAN.md`（このファイルはその部署の節だけ）
 > 
 > 【現場AIの行動ルール】
@@ -13,6 +13,18 @@
 > 6. 日付が付いた項目は、着手日より前に始めてよく、期限より前に終えてよい。早く終えたら、公開日をHQへ報告する（効果測定の起点になる）。ただし、項目に書かれた「順序」と「週2節まで」の上限は守る。
 
 対象: WASM完全ローカルツール工場 `web/003-zeroleak-tools`（zeroleaktools.com）
+
+2027-02-07 まで（2026-12-27 HQ 受領・プローブ登録完了）:
+
+- **【HQ 受領・登録完了（2026-12-27）】`TODO.md`「HQに見てほしい」全件**:
+  1. **全ページ AdSense 撤去完了**: `adsbygoogle.js`・`ads.txt` 撤去・厳格 self-only CSP 統一（全 23 ページ広告 0 件）を受領済み。
+  2. **`/guides/` 5 記事 プローブ登録完了（`kind: page`・`source: new`・判定日 `2027-02-07`・測定期間中は `<title>`・`<h1>`・冒頭結論を変更しない）**:
+     - `probe-2026-12-012`: `/guides/pdf-redaction-copy-paste-leak/`
+     - `probe-2026-12-013`: `/guides/kakutei-shinkoku-pdf-password-unlock/`
+     - `probe-2026-12-014`: `/guides/mynumber-copy-masking-submit/`
+     - `probe-2026-12-015`: `/guides/har-file-privacy-masking-share/`
+     - `probe-2026-12-016`: `/guides/screenshot-mosaic-irreversible-guide/`
+  3. **TODO 整理**: 上記受領・登録済みの行は `TODO.md`「HQに見てほしい」から削除してよい。
 
 2027-01-16 まで（着手は 2026-12-27）:
 
