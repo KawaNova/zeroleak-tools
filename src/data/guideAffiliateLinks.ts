@@ -1,16 +1,15 @@
 // A8.net 掲載サイト 009（ZeroLeak Tools）用の静的リンク設定。/guides/ 内でのみ使用する。
-// TODO: A8管理画面で掲載サイト 009 を選択して発行したリンクに、各URLを差し替える。
-// 現在は 009 用の広告コードが未設定のため、各サービスの公式ページへの直接リンク。
-// 他の掲載サイト向けコードは使用しない。計測用画像・スクリプトは追加しない。
+// 2027-01-01 に掲載サイト 009 向けに発行された広告コード。
+// 他の掲載サイト向けコードは使用しない。サイトのプライバシー方針とCSPに従い、計測用画像・スクリプトは追加しない。
 
-// TODO(A8 009): freee会計
-export const FREEE_ACCOUNTING_URL = 'https://www.freee.co.jp/accounting/';
+// freee会計（s00000017718057）
+export const FREEE_ACCOUNTING_URL = 'https://px.a8.net/svt/ejp?a8mat=4BJ0PG+55RFOY+3SPO+9FDI8Y';
 
-// TODO(A8 009): マネーフォワード クラウド（確定申告に該当する案件）
-export const MONEYFORWARD_TAX_RETURN_URL = 'https://biz.moneyforward.com/tax_return/';
+// マネーフォワード クラウド確定申告・個人事業主向け（s00000017718074）
+export const MONEYFORWARD_TAX_RETURN_URL = 'https://px.a8.net/svt/ejp?a8mat=4BJ0PG+59C1BM+3SPO+C8KZDE';
 
-// TODO(A8 009): 弥生シリーズ（やよいの青色/白色申告オンライン）
-export const YAYOI_TAX_URL = 'https://www.yayoi-kk.co.jp/';
+// 弥生シリーズ・個人事業主向けクラウド確定申告ソフト（s00000014765001）
+export const YAYOI_TAX_URL = 'https://px.a8.net/svt/ejp?a8mat=4BJ0PG+5EOXRM+35XE+6DZBM';
 
 export function isA8AffiliateUrl(url: string): boolean {
   try {
@@ -22,5 +21,5 @@ export function isA8AffiliateUrl(url: string): boolean {
 }
 
 export function accountingLinkRel(url: string): string {
-  return isA8AffiliateUrl(url) ? 'sponsored noopener noreferrer' : 'noopener noreferrer';
+  return isA8AffiliateUrl(url) ? 'nofollow sponsored noopener' : 'noopener noreferrer';
 }
